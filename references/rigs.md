@@ -1,0 +1,129 @@
+# 3D 资产库（rigs.js）
+
+## 材质
+
+| 函数 | 用途 |
+|---|---|
+| `mWhite()` / `mCol(c)` / `mDark()` | Lambert 白模 / 任意色 / 深灰 |
+| `mMetal(c)` | Phong 金属（轴、轮毂、飞轮壳） |
+| `mSatin(c)` | 缎面喷涂件（电芯、壳体、车身）：Phong 低高光，比 Lambert 多一层质感 |
+| `mGlow(c, ei)` | 自发光（灯组、指示灯） |
+| `mGlass(c)` | 深色玻璃（车窗、屏幕底） |
+
+软件渲染下 PBR 很慢，**只用 Lambert 和 Phong**。大面积的白色壳体、彩色电芯、车身用 `mSatin`，其余用 Lambert。
+
+## 配色
+
+`K` 是 3D 调色板：白模灰阶（`white / lgray / mgray / dgray / ink`）、强调色（`teal / tealD / orange / yellow / red / blue / green`）、材质色（`copper / steel`）、场景色（`cool / sea / sand / road / gold / air`）。
+
+`SEM` 是**语义色**，一期片子里同一个含义只用同一个颜色：
+
+| 语义 | 颜色 | `SEM` 键 |
+|---|---|---|
+| 电 | 青绿 | `elec` |
+| 油 / 发动机 | 橙 | `fuel` |
+| 机械连接 | 黄 | `mech` |
+| AI / 数据 | 蓝 | `ai` |
+| 故障 | 红 | `fault` |
+| 水路 | 浅蓝 | `cool` |
+| 废气 | 钢灰 | `exh` |
+
+能量流、发光件、强调件都从 `SEM` 取色，不要随手写 `K.xxx`，否则同一期里「电」会出现两种颜色。2D 侧的对应颜色在 `engine.js` 的 `C` 里，**新增颜色两边都要补**。
+
+## 几何
+
+| 函数 | 说明 |
+|---|---|
+| `rbox(w, h, d, r, bevel)` | 圆角盒（带倒角），白模的基本单元 |
+| `box(w, h, d, color, {r, b, edge, mat, eo})` | 圆角盒 + 轮廓线 |
+| `cyl(r, h, color, {r2, seg, edge})` | 圆柱 / 圆台 |
+| `cylX(r, h, color, o)` / `cylZ(r, h, color, o)` | 圆柱沿 X / Z 轴放（轴类零件） |
+| `platform(w, d, {h, shadow, so})` | **已废弃（v3.2 起不出台子）**：只返回一个空占位组（`userData.isPlat = true`），`reg()` 靠它识别「这个 rig 原本按台面高度摆放」并调用 `settleOnFloor()`。新写 rig 不用它 |
+| `settleOnFloor(grp)` | `reg()` 自动调用：内容整体下移 0.3（旧台面高度）落到地面，再按每个部件的投影包围盒生成贴地 `contactShadow`；部件组带 `userData.ground = true` 时先把最低点压到地面 |
+| `contactShadow(w, d, {grow, op, y})` | 接触阴影贴片：垫在物体正下方，白模的落地感（地面不接收主光投影，落地感全靠它） |
+| `extrude(shape, depth, bevel)` / `extrudeProf(points, depth, bevel)` | 轮廓挤出（车身、齿轮） |
+| `gearShape(N, m, bore)` / `ringShape(N, m, Ro)` / `annulusShape(Ro, Ri)` | 齿轮 / 内齿圈 / 带孔的圆 |
+| `canvasTex(w, h, draw)` + `texPlane(w, h, tex)` | 画布贴图（屏幕、车牌、铭牌），`toneMapped:false` |
+| `mk(geo, mat, {cast, receive})` / `sm(geo, mat)` | 建网格；`sm` 不投影（小零件用它省阴影通道） |
+| `edges(mesh, color, opacity)` | 加轮廓线，白模不融进背景的关键（默认 `0x8a9bab` / 0.7） |
+
+## 部件
+
+| 函数 | 返回 | userData |
+|---|---|---|
+| `buildPlanetary({m, thick, pedestal})` | 行星齿轮组（平放） | `setCarrier(wc)` 按运动学驱动；`parts` |
+| `makeFlow(points, color, {n, size, r, o})` | 管路 + 流动粒子 | `update(t, alpha, speed, reveal)` |
+| `makeEngine(accent)` | 发动机 | `pulley`（皮带轮，可转）、`anchor` |
+| `makeMotor(accent, r)` | 电机 | `rotor`（轴 + 键，转子组，可转）、`anchor` |
+| `makeBattery({cols, rows, cellH, color})` | 电池包 | `cells`、`w`、`d`、`anchor` |
+| `makeWheel(r, w, capColor)` | 车轮：车削轮胎 + 双胎侧细环 + 环形轮唇 + 内凹制动盘 + 五辐轮毂 + 彩色中心盖 + 卡钳（不随轮转） | `spin(t)`，正角度朝 +x（车头）滚 |
+| `makeCarBody(color, {suv})` | 整车外观：挤出白车身 + 机盖特征线 + 黑框分块车窗 + 全景天幕 + 贯穿灯带（深色灯腔 + 暖白灯条）+ 封闭格栅 + 绿牌 + 轮眉包边 / 侧裙 + 0.44 大轮（制动盘 / 卡钳）；`suv:true` 加高腰线与座舱 | `wheels`、`body`、`glass`（座舱壳体）、`spin(t, v)` |
+| `makeMotorDetail()` | 精细驱动电机：定子叠片 + 18 槽扁铜线绕组 + 槽绝缘纸 + 转子磁钢 / 端板螺栓 / 轴肩环 + 可拆半壳（环向筋、端盖法兰 + 螺栓圈、轴承座、橙色高压接插件、浅蓝油环油口） | `setExplode(k)`（0 装壳 / 1 拆到左侧）、`spin(ang)`、`setHeat(k)`、`setOil(a,t,rev)`、`cover`、`windings`、`magnets`、`AX` |
+| `makeChassis({len, wid})` | 底盘 + 四轮 | `wheels`、`plate`、`spin(t, v)` |
+| `makePlate(color, w, h, text)` | 车牌（文字贴图） | `inner` |
+| `makeSign(w, h, lines, {post, postH, bg, bgTex, fg, border})` | 铭牌 / 立牌（画布文字贴图）；`lines` 是字符串或 `[{s, fs, color, w}]` | `board`、`face` |
+| `makeClutch()` | 离合器：两片带凸爪的盘 | `set(open, ang)`（`open=1` 分开） |
+| `makeCharger({bare})` / `makePump()` | 充电桩 / 加油机（屏幕贴图）；默认自带一截悬空枪线，`bare: true` 时不带（`chg` rig 用它按车身充电口自接枪线） | `cable` |
+| `makeBar(h, color, w)` | 立体柱 | `bar`（缩放它来升降）、`h` |
+| `makeNode(i, accent, h)` | 产业链小厂房 | — |
+| `makeEngineCut()` | 剖面发动机：沿气缸中心线切开，活塞 / 连杆 / 曲轴完整 | `setCycle(lt, T)`，`T` 是一个冲程的秒数 |
+| `makeCellPack()` | 液冷电池包：托盘 + 蛇形流道 + 呼吸电芯 + 汇流排 | `setLevel(lv, t)`、`setLift(k)`、`cells`、`top`、`cool` |
+| `makeEDrive()` | 混动电驱：11 个模块沿轴向排开，可做爆炸视图 | `setExplode(k)`、`spin(ang)`、`mods` |
+
+行星齿轮的运动学已经写好：`userData.setCarrier(wc)` 会按 `Ns·ws + Nr·wr = (Ns+Nr)·wc`（齿圈固定）驱动太阳轮、行星轮、行星架，啮合相位由数值推导，直接调用即可。
+
+## 通用助手
+
+- `tint(obj, color, k)`：把一个部件整体往某个颜色推（`k=0` 还原）。每帧按 `k` 重算，是 t 的纯函数，用来做「故障变红」「不参与时变灰」。它直接改材质颜色，被染色的部件要各自持有材质，不要和别的部件共用同一个材质实例。
+- `makeSign` / `makeClutch` / `makeEngineCut` / `makeCellPack` / `makeEDrive` 是**未注册的构件**（模板的 `buildRigs()` 里没有装配它们）。要用就在 `buildRigs()` 里按下面的写法装一个 rig 出来。
+
+## 已注册的 rig
+
+| rig | 内容 | userData | 建议 zoom |
+|---|---|---|---|
+| `car` | 整车（直接落地） | `spin`、`body`、`plat`（空组） | 3.0–3.4 |
+| `gear` | 行星齿轮 + 发动机 + 双电机 + 车轮 + 4 条能量流 | `pl, eng, mg1, mg2, whl, f1–f4` | 2.6–3.0 |
+| `pt` | 底盘 + 发动机 + P1/P3 电机 + 小/大电池 + 离合器 + 7 条能量流 | `ch, pEng, pP1, pP3, pBat, pBatBig, clutch, fEng, fBat, fWhl, fGen, fEngP1, fDirect, fRegen` | 3.0–3.6 |
+| `bat` | 三个不同大小的电池包 | `b1, b2, b3` | 2.6–2.9 |
+| `plate` | 绿牌 / 蓝牌 | `pl1, pl2` | 3.5–3.8 |
+| `chg` | 充电桩 + 车：枪线从桩侧枪座垂地、沿车身 +z 侧绕到前翼子板，充电枪插在充电口上 | `charger, ccar, plat, cable`（流动：`charger.userData.cable.userData.update(lt, 1, speed)`） | 2.3–2.6 |
+| `gas` | 加油机 + 车 | `pump, gcar` | 2.3–2.6 |
+| `chart` | 四根立体柱 | `bars`（用 `setBar` 升降） | 2.0–2.3 |
+| `four` | 四套动力总成并排 | `items` | 2.4–2.7 |
+| `chain` | 六个产业链节点 + 连线 | `nodes, links` | 2.2–2.6 |
+| `motor` | 精细驱动电机（整体悬浮，半壳可拆、绕组可热、油冷可喷） | `md`（`md.userData`：`setExplode(k)`、`spin(ang)`、`setHeat(k)`、`setOil(a,t,rev)`、`base` 空组）、`plat`（空组） | 2.3–2.6（pan 2.0–2.5 给左侧面板让位） |
+
+能量流的开关：`flow.userData.update(t, alpha, speed, reveal)`，`alpha=0` 隐藏，`reveal` 控制管路画出的进度。
+
+## 新增一个 rig
+
+在 `buildRigs()` 里加：
+
+```js
+const myRig = new THREE.Group();
+const a = makeEngine(K.orange); a.position.set(-2, 0.37, 0); myRig.add(a);   // 部件最低点直接做到 y = 0
+const b = makeMotor(K.teal, 0.36); b.position.set(2, 0.39, 0); b.userData.ground = true; myRig.add(b);
+myRig.userData = { a, b };                 // 镜头里通过 rig.userData.x 访问
+reg('myRig', myRig);                       // reg 会 settleOnFloor → scene.add → 默认隐藏
+```
+
+要点：
+
+- **不要台子**：部件直接落地，最低点做到 `y = 0`；拿不准就给它 `userData.ground = true`，`reg()` 会把最低点压到地面。
+- 落地阴影由 `reg()` → `settleOnFloor()` 自动按部件占地生成，**不要自己再垫 `contactShadow`**（会叠出两层暗部）；也不要把整组部件塞进一个带台板的子组。
+- 部件之间留 0.2–0.4 的间隙，避免重叠穿模。
+- 主体加 `edges()`；小零件用 `sm()`。
+- 新增后先 `node grab.js --t <该镜头时刻>` 看一眼比例、遮挡和落地影，再继续。
+
+## 尺度
+
+正交相机半高 10 个世界单位（`FR = 10`），`zoom = 1` 时画面高 20 单位。整车长约 4.8、没有台子占位，所以整车镜头 zoom 取 3 左右就够大。**主体太小是最常见的初版问题**——先抓帧看，不够就把 zoom 调大。
+
+## 台子为什么没了（v3.2）
+
+模板原本给每个 rig 烤了一块 `platform()` 白板 + 灰垫，资产按「台面 y = 0.3」摆放，所以每期模型都站在台子上。现在：
+
+- `platform()` 只返回空占位组；`reg()` 检测到它就调 `settleOnFloor()`，把内容整体下移 0.3 落到地面，并按部件占地生成贴地接触阴影。
+- `engine.js` 里地面改成**不接收主光投影**：台子撤掉后地面直接暴露，半壳 / 齿圈这类空心件会在地上投出「亮洞 + 黑框」的破图。
+- `makeMotorDetail()` 去掉了白色底板和四个侧座，**电机整体悬浮**（壳体最低点约 y = 0.33，淡落地影）；`setExplode(k)` 拆下来的半壳自带一块跟随的落地影（按半壳实际包围盒算，外扩 0.95 才不会被壳体挡住）。`four` rig 去掉了每套总成脚下的方垫。
+- 想恢复旧展台：把 `rigs.js` 顶部的 `SHOW_PLATFORM` 改成 `true`（内容自动抬回台面，地面也会重新接收投影——记得把 `engine.js` 的 `floor.receiveShadow` 一起改回 `true`）。

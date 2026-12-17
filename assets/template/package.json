@@ -1,0 +1,8 @@
+{
+  "name": "iso3d-explainer-video-project",
+  "private": true,
+  "description": "等距 3D 讲解视频工程依赖（配音用 Edge 在线 TTS）",
+  "dependencies": {
+    "msedge-tts": "^2.1.1"
+  }
+}
