@@ -46,16 +46,34 @@ projObj(obj, off)           // 某个 3D 对象（+偏移）→ 屏幕像素
 
 `projObj` 是把 3D 物体和 2D 文字绑在一起的关键：柱子顶上的数字、指着电机的引线标签都靠它。
 
+## 字体
+
+`F` 是字体别名（`txt` / `measure` / `bignum` 的 `f` 参数）：
+
+| 别名 | 字体 |
+|---|---|
+| `F.sans` | 微软雅黑 / Noto Sans SC（字幕、正文固定用它） |
+| `F.num` | Noto Sans SC（数字） |
+| `F.serif` | 思源宋体（章节卡标题默认） |
+| `F.kai` | 霞鹜文楷 / 楷体（引言、出处） |
+| `F.hei` | 阿里巴巴普惠体（标题黑体） |
+| `F.brush` | 马善政毛笔楷书（字体包，封面 / 正片大字标题） |
+| `F.hand` | 龙藏体（字体包，副标题 / 标签，正片也可用） |
+
+字体包在 `assets/template/fonts/`（OFL 开源，可商用），由 `engine.js` 的 `FONT_PACK` 在启动时用 FontFace 加载；缺文件自动回退系统字体。**全片 ≤3 种字体**；字体包两款只有一个字重，用 `txt()` / `measure()` 时字重自动按 400 走，不要直接写 `g.font = '900 … "IsoBrush"'`（会假粗）。加新字体见 `fonts/README.md`。
+
+**两款展示字体不限于封面**：正片里的章节卡标题、引言、贴地巨字、口诀大字、标题卡、徽章、胶囊标签都能用；字幕和正文永远固定 `F.sans`。能传字体的组件：`introCard({font})`、`chapterCard({font})`、`titleCard({f})`、`floorText({f})`、`tag({f})`、`badge({f})`、`bignum / stat / dataCard({f})`，以及 `txt` / `measure` 的 `f`。
+
 ## 2D 组件（engine.js）
 
 | 函数 | 用途 |
 |---|---|
 | `txt(g, s, x, y, {fs, w, f, color, a, align, ls, shadow, stroke})` | 文字，`a` 是透明度 |
-| `tag(g, x, y, s, {fs, bg, color, align, ls})` | 胶囊标签 |
+| `tag(g, x, y, s, {fs, bg, color, align, ls, f})` | 胶囊标签（`f` 可换展示字体） |
 | `panel(g, x, y, w, h, {a, accent, r, bg})` | 白色卡片（`accent` 画左侧强调条） |
 | `leader(g, ax, ay, bx, by, {a, p, color, elbow})` | 引线：锚点圆点 + 折线 |
 | `label3d(g, anchor, s, {a, lt, dx, dy, bg, sub, align})` | 引线标签：`anchor` 来自 `projObj` |
-| `bignum(g, x, y, val, unit, {fs, color, a, ucolor, scale})` | 大数字 + 单位 |
+| `bignum(g, x, y, val, unit, {fs, color, a, ucolor, scale, f})` | 大数字 + 单位（`f` 默认 `F.num`，可换展示字体） |
 | `countUp(lt, d, dur, from, to, dec)` | 数字滚动 |
 | `measure(g, s, {fs, w, f})` | 量文字宽度（排版前先量） |
 
@@ -63,21 +81,21 @@ projObj(obj, off)           // 某个 3D 对象（+偏移）→ 屏幕像素
 
 | 函数 | 用途 |
 |---|---|
-| `introCard({quote, source, en, line, to, lead, tail, rig, update, cam, accent, chap, fs})` | **全片第 1 镜的引言卡**：引言正文 + 出处（可带英文行）；默认 `trans: 'cut'`、负延迟入场，首帧就是亮的且在动；`chap` 是进度条第 0 段的标签，默认「引言」 |
-| `chapterCard({no, title, en, sub, line, to, lead, tail, accent, tagColor, subColor, chap})` | 章节卡（accent / tagColor / subColor 可选，默认青绿；`chap` = 进度条上这一段的标签） |
-| `dataCard(g, x, y, w, h, {a, k, v, u, color, accent, fs})` | 数据卡片 |
-| `floorText(g, s, x, y, {fs, a, c0, c1, glow, skew, sy})` | 贴地透视巨字 |
+| `introCard({quote, source, en, line, to, lead, tail, rig, update, cam, accent, chap, font, fs})` | **全片第 1 镜的引言卡**：引言正文 + 出处（可带英文行）；默认 `trans: 'cut'`、负延迟入场，首帧就是亮的且在动；`chap` 是进度条第 0 段的标签，默认「引言」；`font` 默认楷体 `F.kai` |
+| `chapterCard({no, title, en, sub, line, to, lead, tail, accent, tagColor, subColor, chap, font})` | 章节卡（accent / tagColor / subColor 可选，默认青绿；`chap` = 进度条上这一段的标签；`font` 默认衬线，可换 `F.brush` / `F.hand`） |
+| `dataCard(g, x, y, w, h, {a, k, v, u, color, accent, fs, f})` | 数据卡片（`f` 传给大数字） |
+| `floorText(g, s, x, y, {fs, a, c0, c1, glow, skew, sy, f})` | 贴地透视巨字（`f` 默认 `F.num`，可换 `F.brush` / `F.hand`） |
 | `setBar(barObj, H)` | 把立体柱升到 H 高 |
 | `ptSetup(rig, {eng, p1, p3, bat, clutch, t, roll, flow})` | 装配动力总成并开关能量流 |
 | `kicker(g, s, {x, y, fs, color, a})` | 左上角小标：强调色竖条 + 一行字（这条讲什么） |
 | `note(g, s, {y, fs, a})` | 右上角口径脚注：数字从哪来、按什么口径算 |
-| `titleCard(g, lt, title, sub, {x, y, fs, d, out, accent})` | 标题卡：白底 + 强调条 + 标题 + 副标题，宽度按文字自适应 |
-| `stat(g, x, y, val, unit, {k, kfs, fs, color, ucolor, us, a})` | 大数字：上方小标题 + 大数字 + 单位 |
+| `titleCard(g, lt, title, sub, {x, y, fs, d, out, accent, f})` | 标题卡：白底 + 强调条 + 标题 + 副标题，宽度按文字自适应（`f` 给标题换展示字体） |
+| `stat(g, x, y, val, unit, {k, kfs, fs, color, ucolor, us, a, f})` | 大数字：上方小标题 + 大数字 + 单位（`f` 传给大数字） |
 | `hbar(g, x, y, w, h, p, {color, track, a})` | 横向对比条：底槽 + 填充 |
 | `ring(g, cx, cy, r, p, {color, track, lw, a})` | 环形进度 |
 | `dotGrid(g, x, y, cols, rows, gap, r, fn)` | 点阵：`fn(i)` 返回颜色，`null` 不画 |
 | `shield(g, cx, cy, s, {color, check, a})` | 盾牌（安全 / 防护） |
-| `badge(g, x, y, s, {color, r, fs, a})` | 对勾徽章：圆 + 勾 + 文字 |
+| `badge(g, x, y, s, {color, r, fs, a, f})` | 对勾徽章：圆 + 勾 + 文字（`f` 可换展示字体） |
 | `camMove(a0, a1, el, tgt, z0, z1, pan)` | 常用机位函数：方位角缓动 + 推近，并把模型上移到字幕安全区中心 |
 | `show(objs, v)` | 把一个或一组部件整体显示 / 隐藏（纯函数，每帧重设） |
 

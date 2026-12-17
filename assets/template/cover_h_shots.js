@@ -17,8 +17,8 @@ shot({
   cam() { return isoCam(32, 20, 40, [0, 1.9, 0], 2.9, 0.25); },
   draw(g) {
     tag(g, 84, 96, '一句话说明这条视频讲什么', { fs: 32, bg: C.teal, color: '#04231f' });
-    /* 标题一行放下：字号宁小勿折行 */
-    txt(g, '主标题写这里', 78, 344, { fs: 184, w: 900, f: F.serif, color: C.ink });
+    /* 标题一行放下：字号宁小勿折行。展示字体见 fonts/README.md（毛笔 F.brush / 手写 F.hand） */
+    txt(g, '主标题写这里', 78, 344, { fs: 184, f: F.brush, color: C.ink });
     g.fillStyle = C.teal; g.fillRect(84, 384, 236, 10);
   },
 });

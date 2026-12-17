@@ -19,13 +19,18 @@ fs.mkdirSync(dst, { recursive: true });
 fs.mkdirSync(path.join(dst, 'audio'), { recursive: true });
 
 let copied = 0, skipped = 0;
-for (const f of fs.readdirSync(src)) {
-  const s = path.join(src, f), d = path.join(dst, f);
-  if (!fs.statSync(s).isFile()) continue;
-  if (fs.existsSync(d)) { skipped++; continue; }
-  fs.copyFileSync(s, d);
-  copied++;
+/* 递归复制：模板里的子目录（fonts/ 字体包）也要带过去；已有文件不覆盖 */
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const f of fs.readdirSync(src)) {
+    const s = path.join(src, f), d = path.join(dst, f);
+    if (fs.statSync(s).isDirectory()) { copyDir(s, d); continue; }
+    if (fs.existsSync(d)) { skipped++; continue; }
+    fs.copyFileSync(s, d);
+    copied++;
+  }
 }
+copyDir(src, dst);
 const html = path.join(dst, 'index.html');
 if (fs.existsSync(html)) {
   const s = fs.readFileSync(html, 'utf8').replace(/<title>[\s\S]*?<\/title>/, '<title>' + title + '</title>');

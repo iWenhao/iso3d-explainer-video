@@ -39,11 +39,32 @@ const C = {
   faint: 'rgba(15,24,32,.34)', panel: 'rgba(255,255,255,.94)', line: 'rgba(15,24,32,.14)',
   blue: '#2f6bff', green: '#1fbf6b', amber: '#c98a00',
 };
+/* ---------- 字体 ---------- */
+/* 展示字体包：模板 fonts/ 目录里的开源字体（OFL 许可，随模板分发）。
+ * 缺文件时自动回退到系统字体、不报错；加新字体 = 把 ttf/otf 丢进 fonts/，在 FONT_PACK 加一行。 */
+const FONT_PACK = [
+  { family: 'IsoBrush', file: 'fonts/MaShanZheng-Regular.ttf' },   // 马善政毛笔楷书：封面 / 大标题
+  { family: 'IsoHand', file: 'fonts/LongCang-Regular.ttf' },       // 龙藏体：副标题 / 标签
+];
+async function loadFontPack() {
+  if (!window.FontFace || !document.fonts) return;
+  await Promise.all(FONT_PACK.map(async (f) => {
+    try { const ff = new FontFace(f.family, `url(${f.file})`); await ff.load(); document.fonts.add(ff); }
+    catch (e) { console.warn('[fonts] 缺 ' + f.file + '，回退到系统字体'); }
+  }));
+}
+/* 字体搭配：全片 ≤3 种。字幕 / 正文固定 sans；标题、封面、引言、口诀、贴地巨字都可以用展示字体（不限于封面）。
+ * 字体包里两款只有一个字重，用它们时字重自动按 400 走（写 900 会被浏览器假粗）。 */
 const F = {
   sans: '"Microsoft YaHei","Noto Sans SC",sans-serif',
   serif: '"Noto Serif SC","SimSun",serif',
   num: '"Noto Sans SC","Microsoft YaHei",sans-serif',
+  kai: '"LXGW WenKai","KaiTi","Noto Serif SC",serif',              // 楷体：引言、出处、注释
+  hei: '"Alibaba PuHuiTi","Microsoft YaHei","Noto Sans SC",sans-serif', // 标题黑体
+  brush: '"IsoBrush","LXGW WenKai","KaiTi",serif',                 // 毛笔楷书：封面 / 大标题
+  hand: '"IsoHand","Microsoft YaHei",sans-serif',                  // 钢笔手写：副标题 / 标签
 };
+const PACK_FAMILIES = /Iso(Brush|Hand)/;
 
 /* ============================================================
  * 3D 层（正交等距）
@@ -147,7 +168,11 @@ function projObj(obj, off) {
 /* ============================================================
  * 2D 绘制工具
  * ============================================================ */
-function font(o) { return `${o.w || 700} ${o.fs || 40}px ${o.f || F.sans}`; }
+function font(o) {
+  /* 字体包里的展示字体只有一个字重：强制 400，避免浏览器假粗 */
+  const w = (o.f && PACK_FAMILIES.test(o.f)) ? 400 : (o.w || 700);
+  return `${w} ${o.fs || 40}px ${o.f || F.sans}`;
+}
 
 function txt(g, s, x, y, o = {}) {
   const a = o.a === undefined ? 1 : o.a;
@@ -179,13 +204,13 @@ function rr(g, x, y, w, h, r) {
   g.lineTo(x, y + r); g.arcTo(x, y, x + r, y, r); g.closePath();
 }
 
-/* 青绿胶囊标签（样片标志性组件） */
+/* 青绿胶囊标签（样片标志性组件）；o.f 可换字体（默认黑体，传 F.hand / F.brush 用展示字体） */
 function tag(g, x, y, s, o = {}) {
   const a = o.a === undefined ? 1 : o.a;
   if (a <= 0.003) return { w: 0, h: 0, x: 0, y: 0 };
   const fs = o.fs || 30, padX = o.padX || 22, h = o.h || fs + 24;
   g.save(); g.globalAlpha *= a;
-  g.font = font({ fs, w: o.w || 800 });
+  g.font = font({ fs, w: o.w || 800, f: o.f });
   if (o.ls) g.letterSpacing = o.ls + 'px';
   const w = g.measureText(s).width + padX * 2;
   const x0 = o.align === 'center' ? x - w / 2 : (o.align === 'right' ? x - w : x);
@@ -250,14 +275,14 @@ function label3d(g, anchor, s, o = {}) {
   return t;
 }
 
-/* 大数字 */
+/* 大数字；o.f 可换字体（默认 F.num 数字黑体） */
 function bignum(g, x, y, val, unit, o = {}) {
   const a = o.a === undefined ? 1 : o.a;
   if (a <= 0.003) return 0;
   const fs = o.fs || 180, us = o.us || Math.round(fs * 0.34);
   g.save(); g.globalAlpha *= a;
   if (o.scale !== undefined) { const s = o.scale; g.translate(x, y); g.scale(s, s); g.translate(-x, -y); }
-  g.font = font({ fs, w: 900, f: F.num });
+  g.font = font({ fs, w: 900, f: o.f || F.num });
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   if (o.shadow) { g.shadowColor = o.shadow; g.shadowBlur = 30; }
   g.fillStyle = o.color || C.ink;
@@ -495,6 +520,7 @@ window.__grab = async function (t, q) { await frame(t); return fxCanvas.toDataUR
 window.__ready = (async () => {
   initEngine();
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  await loadFontPack();
   buildRigs();
   resolveShotTimes();
   SHOTS.sort((a, b) => a.t0 - b.t0);

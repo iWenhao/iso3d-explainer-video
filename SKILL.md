@@ -176,12 +176,13 @@ node cover.js --name "选题名" --gl 2      # 一次出横版 4:3 + 竖版 3:4 
 15. **文案不许有 AI 味**：按 `references/hook-and-retention.md` §5「去 AI 味」写——对仗 / 金句式全片 ≤3 处（含口诀），禁止「第一关 / 第二关 / 第三关」「更该问 / 再问 / 还要」这类机械排比，每个部分至少 1 个具体动作或现场场景，评价词落到具体后果，句长错开，结尾不堆金句。**发稿前必须跑机检 `node "$S/scripts/lint_script.js" script.js`，禁用句 / 禁用词命中必须改到 0**（往期就是没跑，才写出「很稳」「评论区见」这种不像人话的东西）；机检过了再读出声，不像人说话就重写。
 16. **第 1 镜是引言卡**：用 `introCard({ quote, source, ... })` 开场——引言原文（≤24 字）+ 出处，口播这一句转述、不照念原文。引言卡默认 `trans: 'cut'`，**不要给第 1 镜加 fade**（淡入会让首帧发暗），首帧靠负延迟入场保证「一上来就在动」。
 17. **进度条标签写内容总结**：章节卡上写 `chap`（≤8 字，讲这一章讲了什么），进度条第 0 段默认「引言」；不要只把章节名丢上去。
+18. **字体要丰富但别乱**：全片 ≤3 种字体——字幕 / 正文固定 `F.sans`，标题类从 `F.brush`（毛笔）/ `F.hand`（手写）/ `F.kai`（楷体）/ `F.hei`（标题黑体）/ `F.serif`（衬线）里挑 1–2 款；同一层级全片用同一款。**毛笔和手写两款不限于封面**，正片里的章节卡标题、引言、贴地巨字、口诀大字、标题卡、标签都能用（组件上传 `font` / `f`）。展示字体包在 `assets/template/fonts/`（OFL 开源，只留实际用到的两款），走 `txt()` / `measure()`，不要自己写 `g.font`（会假粗）；换字体后抓帧确认字真的换了。
 
 ## 资源
 
 - `scripts/new_project.js` — 从模板起新工程
 - `scripts/lint_script.js` — 口播稿「去 AI 味」机检：禁用句 / 禁用词 / 机械排比命中即退出码 1
-- `assets/template/` — 工程骨架：`engine.js`（引擎与 2D 组件）、`rigs.js`（3D 资产库）、`shotlib.js`（章节卡/数据卡/贴地巨字/2D 叠加层组件）、`shots.js`（示例分镜）、`script.js`（示例口播稿）、`cover_h_shots.js` / `cover_v_shots.js`、`make_audio.js` / `audio.js` / `render.js` / `grab.js` / `sheet.js` / `dump_shots.js` / `cover.js` / `cover_h.html` / `cover_v.html` / `cdp3.js` / `three.min.js`
+- `assets/template/` — 工程骨架：`engine.js`（引擎与 2D 组件）、`rigs.js`（3D 资产库）、`shotlib.js`（章节卡/数据卡/贴地巨字/2D 叠加层组件）、`shots.js`（示例分镜）、`script.js`（示例口播稿）、`cover_h_shots.js` / `cover_v_shots.js`、`fonts/`（展示字体包：毛笔 / 手写，OFL 许可）、`make_audio.js` / `audio.js` / `render.js` / `grab.js` / `sheet.js` / `dump_shots.js` / `cover.js` / `cover_h.html` / `cover_v.html` / `cdp3.js` / `three.min.js`
 - `references/style.md` — 视觉规范：配色、字号、镜头语言、封面、精致感清单
 - `references/api.md` — 镜头与组件 API、缓动、命令速查
 - `references/rigs.md` — 3D 资产库 API、已注册 rig、如何新增
