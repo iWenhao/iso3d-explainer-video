@@ -4,19 +4,20 @@
 
 | 字体 | 文件 | 用途 | 引擎里的名字 |
 |---|---|---|---|
-| 马善政毛笔楷书 | `MaShanZheng-Regular.ttf` | 封面大标题；正片里的大字标题（章节卡、引言、贴地巨字、口诀） | `F.brush` |
+| 马善政毛笔楷书 | `MaShanZheng-Regular.ttf` | **仅限正片**大字标题（章节卡、引言、贴地巨字、按需口诀）；**不要用于封面大标题** | `F.brush` |
 | 龙藏体 | `LongCang-Regular.ttf` | 副标题、胶囊标签；正片里的小标题、标注 | `F.hand` |
 
 来源：Google Fonts 仓库（`github.com/google/fonts`，`ofl/mashanzheng`、`ofl/longcang`）。都是 SIL OFL 1.1。
 
-> 选型备注：副标题试过站酷快乐体（太方太硬）和悠哉字体（笔画细、偏幼稚），都跟毛笔标题不搭，最终定为龙藏体（钢笔手写、不圆）。换第二行字体前先按封面样式出一张对比图再定。
+> 选型备注：龙藏体 `F.hand` 主要用于正片手写感副标题 / 标签。**封面大标题固定使用系统粗宋体 `F.serif`（`"Noto Serif SC","SimSun",serif`，`w: 900`）**，不使用本目录的毛笔或手写字体（用户 2026-12-24 明确指定，连续 8 期封面均为 `F.serif`）。
 >
 > 字体包只留**实际用到的**两款：钟齐志莽行书（`F.xing`）没有任何模板默认使用，已删除；需要行书时按下面「加新字体」重新加回来。
 
 ## 怎么用
 
 ```js
-txt(g, '主标题', 78, 344, { fs: 184, f: F.brush, color: C.ink });   // 毛笔楷书
+txt(g, '封面主标题', 78, 344, { fs: 160, w: 900, f: F.serif, color: C.ink }); // 封面固定：粗宋体 900
+// 正片内大字标题才用毛笔：txt(g, '正片标题', 78, 344, { fs: 150, f: F.brush, color: C.ink });
 txt(g, '副标题', 78, 420, { fs: 64,  f: F.hand,  color: C.tealD }); // 钢笔手写
 chapterCard({ no: '01', title: '先讲结论', font: F.brush });        // 正片里也能用
 floorText(g, '三招', 960, 760, { fs: 300, f: F.brush });            // 贴地巨字也能用

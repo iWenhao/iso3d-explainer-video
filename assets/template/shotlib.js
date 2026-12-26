@@ -35,7 +35,7 @@ function ptSetup(rig, o = {}) {
   u.ch.userData.spin(o.t || 0, o.roll === false ? 0 : 1.6);
 }
 
-/* 贴地透视巨字（样片标志性元素）：带 skew 的压扁大字，用来做「一个数字砸下来」
+/* 贴地透视巨字（风格标志性元素）：带 skew 的压扁大字，用来做「一个数字砸下来」
  * o.f 可换字体：默认 F.num（黑体数字），想用毛笔 / 手写就传 F.brush / F.hand（字重自动按 400） */
 function floorText(g, s, x, y, o = {}) {
   const a = o.a === undefined ? 1 : o.a;
@@ -56,12 +56,12 @@ function floorText(g, s, x, y, o = {}) {
   g.restore();
 }
 
-/* 引言卡：全片第 1 镜。一句引言（引用 / 背景判断）+ 出处，浅色地面，首帧就在动。
+/* 引言卡（可选组件，按需才放第 1 镜；默认第 1 镜直接英雄镜头，不强行加引言）：一句引言（引用 / 背景判断）+ 出处，浅色地面，首帧就在动。
  * o = { quote, source, en, line, to, lead, tail, rig, update, cam, accent, chap, fs }
  *   quote  引言正文（凝练版，≤24 字；口播这一句要转述，不要和字幕同一句）
  *   source 出处，例：'—— 中国汽车流通协会，2024'（可省）
  *   rig / update / cam  想让模型在引言里动起来时传；不传就只画浅色地面
- *   chap   进度条第 0 段的标签，默认「引言」
+ *   chap   放第 1 镜时进度条第 1 段的标签，默认「开篇」（硬规则 17：第 1 段固定叫「开篇」）
  *   font   引言正文字体，默认楷体 F.kai；想更醒目可传 F.brush（毛笔）或 F.hand（手写）
  *   默认 trans: 'cut'——第 1 镜不能用 fade，淡入会让首帧发暗；首帧在动靠的是负延迟入场 */
 function introCard(o) {
@@ -70,7 +70,7 @@ function introCard(o) {
   const x = 200, maxW = W - 2 * x - 30;
   shot({
     name: o.name || '引言',
-    chap: o.chap || '引言',
+    chap: o.chap || '开篇',
     line: o.line, to: o.to, lead: o.lead === undefined ? 0 : o.lead,
     tail: o.tail, t0: o.t0, t1: o.t1,
     rig: o.rig, bg: o.rig ? undefined : 'floor', trans: o.trans || 'cut',
@@ -108,9 +108,11 @@ function introCard(o) {
 }
 
 /* 章节卡：浅色地面 + 描边章节号 + 衬线大标题。
- * 镜头名必须是 '章N·标题'，进度条靠它自动分段。
- * o = { no:'01', title, en, sub, line, to, lead, tail, accent, tagColor, subColor, chap, font }
- *   chap = 进度条上这一段的标签（这一章讲了什么，≤8 字）；不写就由引擎从本章第一句口播里自动提炼
+ * 默认是「纯画面卡片」，不参与进度条切段（硬规则 17：进度条由内容段首镜 name='章N·…' + chap 对象名切）。
+ * o = { no:'01', title, en, sub, line, to, lead, tail, accent, tagColor, subColor, chap, font, name }
+ *   card = true 固定透传给镜头，供 audio.js 识别章节卡留白段（不按 /^章/ 猜）
+ *   name = 默认 '章节卡·'+title（不切进度条段）；只有显式传 '章N·…' 才会切出一段进度条
+ *   chap = 仅在该卡显式作为段起点（name 以 章N· 开头）时作为进度条段标签，写对象/类型名
  *   font = 标题字体，默认衬线 F.serif；相邻两张章节卡要换版式时也可以换字体（F.brush / F.hand）
  *   accent / tagColor / subColor 可选，默认青绿（C.teal / '#04231f' / C.tealD） */
 function chapterCard(o) {
@@ -118,7 +120,8 @@ function chapterCard(o) {
   const acc = o.accent || C.teal, accD = o.subColor || C.tealD;
   const tf = o.font || F.serif;
   shot({
-    name: o.name || ('章' + no + '·' + title),
+    name: o.name || ('章节卡·' + title),
+    card: true,
     chap: o.chap,
     line: o.line, to: o.to, lead: o.lead === undefined ? -0.3 : o.lead,
     tail: o.tail, t0: o.t0, t1: o.t1,
@@ -275,3 +278,76 @@ function camMove(a0, a1, el, tgt, z0, z1, pan = 0) {
 
 /* 把一个 rig 的某些部件整体显示 / 隐藏（纯函数：每帧重设） */
 function show(objs, v) { (Array.isArray(objs) ? objs : [objs]).forEach(o => { if (o) o.visible = v; }); }
+
+/* ---------- 2D 平面指示箭头（禁用 3D 圆柱/圆锥箭头与 3D 弯弧，统一用这个） ---------- */
+function _head2d(g, x, y, ang, size, col) {
+  const bx = x - size * 1.05 * Math.cos(ang), by = y - size * 1.05 * Math.sin(ang);
+  const hw = size * 0.56;
+  const lx = bx + hw * Math.cos(ang - Math.PI / 2), ly = by + hw * Math.sin(ang - Math.PI / 2);
+  const rx = bx + hw * Math.cos(ang + Math.PI / 2), ry = by + hw * Math.sin(ang + Math.PI / 2);
+  g.beginPath(); g.moveTo(x, y); g.lineTo(lx, ly); g.lineTo(rx, ry); g.closePath();
+  g.fillStyle = col; g.fill();
+  g.lineWidth = 3; g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+  g.fillStyle = col; g.fill();
+}
+
+/* 通用 2D 平面直箭头：o = { col, lw, a, head, double, label, labelPos:[x,y], bg, tc, dash } */
+function arrow2d(g, x0, y0, x1, y1, o = {}) {
+  const a = o.a === undefined ? 1 : o.a;
+  if (a <= 0.01) return;
+  const col = o.col || C.red, lw = o.lw || 9, hs = o.head || (lw * 2.5 + 6);
+  let dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy);
+  if (d < 2) return;
+  const ux = dx / d, uy = dy / d, trim = o.double ? hs * 0.7 : hs * 0.7;
+  g.save(); g.globalAlpha = a; g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = lw + 6;
+  if (o.dash) g.setLineDash(o.dash);
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 - ux * trim, y1 - uy * trim); g.stroke();
+  g.setLineDash([]);
+  g.strokeStyle = col; g.lineWidth = lw;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 - ux * trim, y1 - uy * trim); g.stroke();
+  _head2d(g, x1, y1, Math.atan2(uy, ux), hs, col);
+  if (o.double) _head2d(g, x0, y0, Math.atan2(-uy, -ux), hs, col);
+  g.restore();
+  if (o.label) {
+    const lp = o.labelPos || [(x0 + x1) / 2, (y0 + y1) / 2 - 34];
+    tag(g, lp[0], lp[1], o.label, { align: 'center', base: 'middle', fs: o.fs || 24, bg: o.bg || col, color: o.tc || '#ffffff', padX: 16, h: 40, a });
+  }
+}
+function doubleArrow2d(g, x0, y0, x1, y1, o = {}) {
+  arrow2d(g, x0, y0, x1, y1, Object.assign({}, o, { double: true }));
+}
+
+/* 屏幕平面 2D 弯箭（椭圆弧 + 切向实心箭头）：a0→a1 为屏幕角（弧度，y 向下为正） */
+function arcArrow2d(g, cx, cy, rx, ry, a0, a1, o = {}) {
+  const a = o.a === undefined ? 1 : o.a;
+  if (a <= 0.01) return;
+  const col = o.col || C.red, lw = o.lw || 9, hs = o.head || (lw * 2.5 + 8);
+  const dir = a1 >= a0 ? 1 : -1;
+  const n = 40;
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = a0 + (a1 - a0) * i / n;
+    pts.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t), t]);
+  }
+  const end = pts[pts.length - 1], prev = pts[pts.length - 3];
+  const ang = Math.atan2(end[1] - prev[1], end[0] - prev[0]);
+  g.save(); g.globalAlpha = a; g.lineCap = 'round'; g.lineJoin = 'round';
+  const trace = () => { g.beginPath(); pts.forEach((p, i) => { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); };
+  trace(); g.strokeStyle = 'rgba(255,255,255,.92)'; g.lineWidth = lw + 6; g.stroke();
+  trace(); g.strokeStyle = col; g.lineWidth = lw; g.stroke();
+  _head2d(g, end[0], end[1], ang, hs, col);
+  g.restore();
+  if (o.label) {
+    const am = (a0 + a1) / 2, lr = o.labelR || 1.34;
+    const lp = o.labelPos || [cx + rx * lr * Math.cos(am), cy + ry * lr * Math.sin(am)];
+    tag(g, lp[0], lp[1], o.label, { align: 'center', base: 'middle', fs: o.fs || 23, bg: o.bg || col, color: o.tc || '#ffffff', padX: 14, h: 38, a });
+  }
+}
+
+/* 让旧镜头保留主体 draw、再叠加 2D 平面箭头（extraFn(g, lt, dur, t) 同样能拿到 dur） */
+function extendDraw(s, extraFn) {
+  const base = s.draw;
+  s.draw = function (g, lt, dur, t) { if (base) base.call(this, g, lt, dur, t); extraFn(g, lt, dur, t); };
+  return s;
+}

@@ -4,25 +4,28 @@
  * 每个镜头 = 一段 3D 机位 + 一层 2D 叠加图形。
  * 写法约定：
  *   - 时间不要手抄：写 line（从第几句开口）或 to（持续到第几句说完）
- *   - 章节卡必须叫 '章N·标题'，进度条靠它自动分段；章节卡上再写 chap（≤8 字，这一章讲了什么）作为进度条标签
+ *   - 进度条切段：第 1 镜 chap:'开篇'；每个内容段第一镜写 name:'章N·对象名' + chap:'对象名' + line:该段首句 + lead:0
+ *   - 章节卡（chapterCard）默认只是画面卡片、不切进度条段；卡上写 card:true 供配乐留白识别
  *   - 文字压在模型上时，用 panel() 垫白底，或用 cam 的 pan 把模型推到另一侧
  * 【正式开工前整段替换本文件】
  * ============================================================ */
 
-/* ---------- 引言：全片第 1 镜（示例占位，正式开工时换成这一期的引言 + 出处） ---------- */
+/* ---------- 引言卡（可选、默认不用）：只有引言够强够贴题、能当钩子时，才取消下面注释并放第 1 镜 ----------
+ * 注意：若启用引言卡挂 line 0，下面第一镜需相应改为 line: 1 起（或调整 lead 避开重叠）。
 introCard({
-  quote: '先把问题摆出来，再动手拆。',
-  source: '—— 引言出处（示例）',
-  en: 'STATE THE QUESTION FIRST',
-  t0: 0, t1: 1.8,
+  quote: '引言原文（按需才用，不超过二十四字）',
+  source: '—— 引言出处',
+  en: 'OPTIONAL INTRO QUOTE',
+  line: 0, to: 0,
 });
+---------------------------------------------------------------------------------------------------------------- */
 
-/* ---------- 开篇：一个数字砸下来 ---------- */
+/* ---------- 第 1 镜默认：直接进开篇英雄镜头，一个数字砸下来（首帧在动、cut 无淡入） ---------- */
 shot({
-  name: '开篇·一个数字', line: 0, lead: 1.8, trans: 'fade',
+  name: '开篇·一个数字', chap: '开篇', line: 0, to: 0, lead: -0.08, trans: 'cut',
   rig: 'chart',
   update(rig, lt) {
-    const hs = [lerp(0, 2.7, P(lt, 0.15, 0.7, E.back)), lerp(0, 0.45, P(lt, 0.4, 0.6, E.back)), lerp(0, 2.0, P(lt, 0.7, 0.7, E.back))];
+    const hs = [lerp(0, 2.7, P(lt, -0.14, 0.7, E.back)), lerp(0, 0.45, P(lt, -0.06, 0.65, E.back)), lerp(0, 2.0, P(lt, -0.1, 0.7, E.back))];
     rig.userData.bars.forEach((b, i) => { if (i < 3) setBar(b, hs[i]); });
     rig.userData.bars[3].visible = false;
   },
@@ -57,11 +60,11 @@ shot({
 });
 
 /* ---------- 章节卡 ---------- */
-chapterCard({ no: '01', title: '三个镜头', en: 'THREE SHOTS', sub: '时间挂在句子上', line: 2, to: 2, chap: '镜头挂在句子上' });
+chapterCard({ no: '01', title: '三个镜头', en: 'THREE SHOTS', sub: '时间挂在句子上', line: 2, to: 2 });
 
 /* ---------- 会动的机械结构：行星齿轮按运动学啮合 ---------- */
 shot({
-  name: '行星齿轮', line: 3, trans: 'flash',
+  name: '章1·行星齿轮', chap: '行星齿轮', line: 3, lead: 0, trans: 'flash',   // 段起点示例：切出「行星齿轮」段
   rig: 'gear',
   update(rig, lt) {
     const u = rig.userData;
@@ -97,7 +100,7 @@ shot({
 });
 
 /* ---------- 章节卡 ---------- */
-chapterCard({ no: '02', title: '检查', en: 'VERIFY', sub: '先看图，再渲染', line: 5, to: 5, chap: '先抓帧再渲染' });
+chapterCard({ no: '02', title: '检查', en: 'VERIFY', sub: '先看图，再渲染', line: 5, to: 5 });
 
 /* ---------- 三个东西并排比大小 ---------- */
 shot({

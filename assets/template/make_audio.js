@@ -14,10 +14,11 @@ const { execFileSync } = require('child_process');
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
-const VOICE = arg('voice', 'zh-CN-YunyangNeural');
-const RATE = arg('rate', '+4%');
-const GAP = +arg('gap', '0.16');   // 句间停顿（秒）
-const PAD = +arg('pad', '0.45');   // 段落尾部留白（秒）
+const prevTL = (() => { try { return JSON.parse(fs.readFileSync(path.resolve('audio/timeline.json'), 'utf8')); } catch (e) { return {}; } })();
+const VOICE = arg('voice', prevTL.voice || 'zh-CN-YunyangNeural');
+const RATE = arg('rate', prevTL.rate || '+4%');
+const GAP = +arg('gap', prevTL.gap !== undefined ? prevTL.gap : '0.16');   // 句间停顿（秒）
+const PAD = +arg('pad', prevTL.pad !== undefined ? prevTL.pad : '0.45');   // 段落尾部留白（秒）
 const SR = 24000;
 
 let MsEdgeTTS, OUTPUT_FORMAT;
@@ -85,13 +86,13 @@ async function synth(text, key, label) {
   const src = fs.readFileSync(path.resolve('script.js'), 'utf8');
   const SCRIPT = new Function('window', src + '\n;return window.SCRIPT;')({});
   if (!Array.isArray(SCRIPT) || !SCRIPT.length) throw new Error('script.js 里没有读到 window.SCRIPT');
-  const lines = SCRIPT.map(s => ({ scene: s.scene || '', zh: s.zh, en: s.en || '' }));
+  const lines = SCRIPT.map(s => ({ scene: s.scene || '', zh: s.zh, en: s.en || '', say: s.say || s.zh }));   // say 只喂 TTS，zh 上字幕
 
   const results = [];
   let cached = 0;
   for (let i = 0; i < lines.length; i++) {
-    const key = crypto.createHash('md5').update([VOICE, RATE, lines[i].zh].join('|')).digest('hex').slice(0, 12);
-    const r = await synth(lines[i].zh, key, `第 ${i + 1} 条`);
+    const key = crypto.createHash('md5').update([VOICE, RATE, lines[i].say].join('|')).digest('hex').slice(0, 12);
+    const r = await synth(lines[i].say, key, `第 ${i + 1} 条`);
     if (r.cached) cached++;
     const pcm = readWavData(r.wav);
     results.push({ dur: pcm.length / 2 / SR, pcm });

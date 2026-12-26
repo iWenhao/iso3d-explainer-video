@@ -41,10 +41,10 @@ console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已
 console.log([
   '下一步：',
   '  1. 写 script.js（口播稿，一条一句，含中英字幕）',
-  '  2. cd 到工程目录，npm install && node make_audio.js   → 生成配音与时间轴',
-  '  3. 写 shots.js（分镜，按句子挂镜头）与需要的 rigs.js 新资产',
-  '  4. node sheet.js  → 抓每个镜头一帧，**打开图看**',
-  '  5. node dump_shots.js && node audio.js  → 配乐、音效、混音',
+  '  2. 先跑 Skill 的 lint_script.js / lint_tts.js 到 0 命中；cd 工程目录 && npm install && node make_audio.js --rate +16% --gap 0.14  → 生成配音与时间轴',
+  '  3. 写 shots.js（分镜，按句子挂镜头；第 1 段 chap 开篇、各段起点用 章N· + chap 对象名）与需要的 rigs.js 新资产',
+  '  4. node dump_shots.js（含进度条分段机检）&& node sheet.js  → 抓帧并**打开图看**',
+  '  5. 按新时间轴核对 audio/sfx.json 秒数，然后 node audio.js  → 配乐、音效、混音',
   '  6. node render.js --workers 4 --gl 2 --out "成片.mp4"（后台跑）',
   '  7. node cover.js --gl 2   → 封面',
 ].join('\n'));

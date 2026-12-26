@@ -204,7 +204,7 @@ function rr(g, x, y, w, h, r) {
   g.lineTo(x, y + r); g.arcTo(x, y, x + r, y, r); g.closePath();
 }
 
-/* 青绿胶囊标签（样片标志性组件）；o.f 可换字体（默认黑体，传 F.hand / F.brush 用展示字体） */
+/* 青绿胶囊标签（风格标志性组件）；o.f 可换字体（默认黑体，传 F.hand / F.brush 用展示字体） */
 function tag(g, x, y, s, o = {}) {
   const a = o.a === undefined ? 1 : o.a;
   if (a <= 0.003) return { w: 0, h: 0, x: 0, y: 0 };
@@ -367,8 +367,8 @@ function summarizeChapter(t0, t1) {
 }
 function deriveChapters() {
   const cards = SHOTS.filter(s => /^章\d+·/.test(s.name || ''));
-  /* 第 0 段 = 开头那一段（引言卡）；它的标签优先取第 1 镜上的 chap */
-  const heads = [{ name: '引言', t0: 0, shot: SHOTS[0] || null }].concat(
+  /* 第 1 段 = 开篇段（第 1 镜 hero 或按需引言卡 introCard 均默认 chap「开篇」）；标签优先取第 1 镜 chap */
+  const heads = [{ name: '开篇', t0: 0, shot: SHOTS[0] || null }].concat(
     cards.map(s => ({ name: s.name.split('·').slice(1).join('·'), t0: s.t0, shot: s })));
   for (let i = 0; i < heads.length; i++) {
     const a = heads[i].t0, b = i + 1 < heads.length ? heads[i + 1].t0 : TL.total;
@@ -379,31 +379,50 @@ function deriveChapters() {
 }
 
 function drawSubtitle(g, t) {
+  /* 2026-12-26 用户定：默认画面只烧纯中文单行字幕，英文字幕不烧进画面；
+     script.js 的 en 字段仍保留，供 scripts/export_srt.js 导出 YouTube 多语言外挂字幕轨（SRT）。
+     如需旧版中英双语画面字幕，在 index.html 或页面全局设 window.BILINGUAL_SUB = true。 */
+  const bi = typeof window !== 'undefined' && window.BILINGUAL_SUB === true;
   const L = TL.lines;
   let cur = null;
   for (let i = 0; i < L.length; i++) {
     const m = TL.marks[i];
     if (!m) continue;
     if (t >= m.t0 - 0.06 && t <= m.t1 + 0.22) {
-      cur = { zh: L[i].zh, en: L[i].en, a: Math.min(P(t, m.t0 - 0.06, 0.12), 1 - P(t, m.t1 + 0.08, 0.14)) };
+      cur = { zh: L[i].zh, en: L[i].en || '', a: Math.min(P(t, m.t0 - 0.06, 0.12), 1 - P(t, m.t1 + 0.08, 0.14)) };
       break;
     }
   }
   if (!cur || cur.a <= 0.01) return;
   g.save();
-  let fs = 48;
+  const maxZw = W - 300, maxEw = W - 316, maxBw = W - 200;
+  let fs = bi ? 48 : 50;
   const mw = measure(g, cur.zh, { fs, w: 800 });
-  if (mw > W - 300) fs = Math.floor(fs * (W - 300) / mw);
+  if (mw > maxZw) fs = Math.max(32, Math.floor(fs * maxZw / mw));
   const zw = measure(g, cur.zh, { fs, w: 800 });
-  const ew = measure(g, cur.en, { fs: 25, w: 600 });
-  const bw = Math.max(zw, ew) + 76, bh = 118, bx = (W - bw) / 2, by = H - 250;
-  g.globalAlpha = cur.a;
-  g.shadowColor = 'rgba(15,24,32,.20)'; g.shadowBlur = 30; g.shadowOffsetY = 10;
-  rr(g, bx, by, bw, bh, 20); g.fillStyle = 'rgba(255,255,255,.96)'; g.fill();
-  g.shadowColor = 'transparent';
-  g.lineWidth = 1.5; g.strokeStyle = 'rgba(15,24,32,.10)'; g.stroke();
-  txt(g, cur.zh, W / 2, by + 54, { fs, w: 800, align: 'center', color: C.ink });
-  txt(g, cur.en, W / 2, by + 94, { fs: 25, w: 600, align: 'center', color: C.dim });
+  let bw, bh, bx, by;
+  if (bi) {
+    let efs = 25;
+    const me = measure(g, cur.en, { fs: efs, w: 600 });
+    if (me > maxEw) efs = Math.max(22, Math.floor(efs * maxEw / me));
+    const ew = measure(g, cur.en, { fs: efs, w: 600 });
+    bw = Math.min(maxBw, Math.max(zw, ew) + 76); bh = 118; bx = (W - bw) / 2; by = H - 250;
+    g.globalAlpha = cur.a;
+    g.shadowColor = 'rgba(15,24,32,.20)'; g.shadowBlur = 30; g.shadowOffsetY = 10;
+    rr(g, bx, by, bw, bh, 20); g.fillStyle = 'rgba(255,255,255,.96)'; g.fill();
+    g.shadowColor = 'transparent';
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(15,24,32,.10)'; g.stroke();
+    txt(g, cur.zh, W / 2, by + 54, { fs, w: 800, align: 'center', color: C.ink });
+    txt(g, cur.en, W / 2, by + 94, { fs: efs, w: 600, align: 'center', color: C.dim });
+  } else {
+    bw = Math.min(maxBw, zw + 84); bh = 74; bx = (W - bw) / 2; by = H - 204;
+    g.globalAlpha = cur.a;
+    g.shadowColor = 'rgba(15,24,32,.20)'; g.shadowBlur = 28; g.shadowOffsetY = 8;
+    rr(g, bx, by, bw, bh, 20); g.fillStyle = 'rgba(255,255,255,.96)'; g.fill();
+    g.shadowColor = 'transparent';
+    g.lineWidth = 1.5; g.strokeStyle = 'rgba(15,24,32,.10)'; g.stroke();
+    txt(g, cur.zh, W / 2, by + 54, { fs, w: 800, align: 'center', color: C.ink });
+  }
   g.restore();
 }
 

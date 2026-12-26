@@ -1,12 +1,14 @@
 'use strict';
 /* ============================================================
- * 音轨合成：配乐（科技感电子）+ 音效（whoosh / 冲击 / 提示音）
+ * 音轨合成：配乐（默认科技感电子；可按选题换编曲风格，混音/ducking 逻辑不变）+ 音效（whoosh / 冲击 / 提示音）
  * 纯 Node 合成，无外部素材；最后与配音混音。
  * 用法：node dump_shots.js && node audio.js
- *   - 章节卡（镜头名以「章」开头）只铺底、不打鼓
+ *   - 章节卡（镜头里显式写 card: true）只铺底、不打鼓；严禁用 /^章/ 匹配镜头名（会误伤章1·xx 分段首镜）
  *   - 开篇段（第一章之前）鼓点减半
  *   - 转场音效按 shots.json 里的 trans 自动打
- *   - 大数字提示音写在 audio/sfx.json：[[秒, MIDI音高], ...]（没有就不打）
+ *   - 提示音写在 audio/sfx.json，兼容两种格式（没有就不打）：
+ *       旧格式 [[秒, MIDI音高], ...] → 轻提示音 blip；
+ *       新格式 [{ "t": 秒, "type": "clack", "label": "说明" }, ...] → 低沉机械卡扣 mechClack（机械题材推荐，数量克制在 3 处左右）
  * ============================================================ */
 const fs = require('fs');
 const path = require('path');
@@ -145,6 +147,17 @@ function blip(t, note = 76, gain = 1, pan = 0) {
   const f = midi(note);
   add(L, t, 0.18, tt => Math.sin(TAU * f * tt) * Math.exp(-tt * 26) * 0.3, pan, gain);
 }
+/* 低沉机械卡扣闷响（锁框落锁 / 大数字落位 / 红章作废；替代清脆木槌高音提示音） */
+function mechClack(t, gain = 1) {
+  const lp = mkLP(950);
+  add(L, t, 0.26, tt => {
+    const body = (Math.sin(TAU * 72 * tt) * Math.exp(-tt * 22) + Math.sin(TAU * 95 * tt) * Math.exp(-tt * 28) * 0.6) * 0.55;
+    const box = Math.sin(TAU * 265 * tt) * Math.exp(-tt * 45) * 0.18;
+    const click = lp(noise()) * Math.exp(-tt * 120) * 0.9;
+    const rebound = tt > 0.046 ? Math.sin(TAU * 130 * (tt - 0.046)) * Math.exp(-(tt - 0.046) * 40) * 0.16 : 0;
+    return (body + box + click + rebound) * 0.85;
+  }, 0, gain);
+}
 
 /* ============================================================
  * 编曲
@@ -157,10 +170,11 @@ const CHORDS = [
   { bass: 43, notes: [55, 59, 62, 67] },   // G
 ];
 
-/* 章节卡时间段（只铺底，不打鼓） */
-const CARDS = SH.shots.filter(s => /^章/.test(s.name)).map(s => [s.t0 - 0.3, s.t1]);
+/* 章节卡时间段（只铺底，不打鼓）：只看显式 card:true，绝不按 /^章/ 匹配 */
+const isCard = s => s.card === true || s.card === 'true';
+const CARDS = SH.shots.filter(isCard).map(s => [s.t0 - 0.3, s.t1]);
 const inCard = t => CARDS.some(([a, b]) => t >= a && t <= b);
-const firstCard = SH.shots.find(s => /^章/.test(s.name));
+const firstCard = SH.shots.find(isCard);
 const hookEnd = firstCard ? firstCard.t0 : 0;
 
 const bars = Math.ceil(TOTAL / BAR);
@@ -215,7 +229,7 @@ for (let b = 0; b < bars; b++) {
 /* ---------- 音效：按镜头转场 ---------- */
 SH.shots.forEach((s, i) => {
   if (i === 0) return;
-  if (/^章/.test(s.name)) {
+  if (isCard(s)) {
     riser(s.t0, 0.9, 0.9);
     impact(s.t0, 1.0);
   } else if (s.trans === 'flash') {
@@ -230,14 +244,19 @@ SH.shots.forEach((s, i) => {
 /* 大数字出现的提示音 */
 const sfxFile = path.join(__dirname, 'audio/sfx.json');
 const BLIPS = fs.existsSync(sfxFile) ? JSON.parse(fs.readFileSync(sfxFile, 'utf8')) : [];
-BLIPS.forEach(([t, n]) => blip(t, n, 0.8, 0.2));
+BLIPS.forEach(item => {
+  if (Array.isArray(item)) { blip(item[0], item[1], 0.8, 0.2); return; }
+  if (!item || typeof item.t !== 'number') return;
+  if (item.type === 'clack') mechClack(item.t, item.gain || 0.85);
+  else blip(item.t, item.note || 76, item.gain || 0.8, 0);
+});
 
 /* ---------- 配音闪避（ducking） ---------- */
 const duck = new Float32Array(N);
 for (let i = 0; i < N; i++) duck[i] = 1;
 TL.marks.forEach(m => {
   const a = Math.max(0, Math.floor((m.t0 - 0.25) * SR)), b = Math.min(N, Math.floor((m.t1 + 0.35) * SR));
-  for (let i = a; i < b; i++) duck[i] = 0.5;
+  for (let i = a; i < b; i++) duck[i] = 0.42;
 });
 /* 平滑 */
 {
@@ -270,7 +289,8 @@ function writeWav(file, l, r) {
 /* 限幅 */
 let peak = 0;
 for (let i = 0; i < N; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
-const norm = peak > 0.95 ? 0.95 / peak : 1;
+/* 峰值先归一到 0.72（封顶放大 4 倍）：低通冷 pad 原始峰值常只有 0.2 左右，不归一会被 mix 音量与 ducking 压到听不见 */
+const norm = peak > 0.001 ? Math.min(0.72 / peak, 4.0) : 1;
 for (let i = 0; i < N; i++) { L[i] *= norm; R[i] *= norm; }
 writeWav(path.join(__dirname, 'audio/bgm.wav'), L, R);
 console.log('bgm.wav 峰值', peak.toFixed(3), '时长', (N / SR).toFixed(1) + 's');
@@ -281,8 +301,8 @@ execFileSync('ffmpeg', ['-y', '-loglevel', 'error',
   '-i', path.join(__dirname, 'audio/voice.mp3'),
   '-i', path.join(__dirname, 'audio/bgm.wav'),
   '-filter_complex',
-  '[0:a]aresample=44100,aformat=channel_layouts=stereo,volume=1.35[v];' +
-  '[1:a]volume=0.5[b];' +
+  '[0:a]aresample=44100,aformat=channel_layouts=stereo,volume=1.4[v];' +
+  '[1:a]volume=0.38[b];' +
   '[v][b]amix=inputs=2:duration=first:dropout_transition=0,loudnorm=I=-16:TP=-1.5:LRA=11[o]',
   '-map', '[o]', '-ar', '44100', out], { stdio: 'inherit' });
 console.log('混音完成', out);
