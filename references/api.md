@@ -60,7 +60,7 @@ projObj(obj, off)           // 某个 3D 对象（+偏移）→ 屏幕像素
 
 只用系统字体，**不随 Skill 捆绑任何第三方字体包**（2026-12-26 用户确认去掉字体包），也不用 FontFace 额外加载字体。**全片 ≤3 种字体**。
 
-**封面主标题固定用 `F.serif`（思源宋体 / Noto Serif SC，`w: 900`）**，不用毛笔字也不用 `F.sans`；正片标题只用系统 正片里的章节卡标题、引言、贴地巨字、结论大字（或按需口诀）、标题卡、徽章、胶囊标签都能用；字幕和正文永远固定 `F.sans`。能传字体的组件：`introCard({font})`、`chapterCard({font})`、`titleCard({f})`、`floorText({f})`、`tag({f})`、`badge({f})`、`bignum / stat / dataCard({f})`，以及 `txt` / `measure` 的 `f`。
+**封面主标题固定用 `F.serif`（思源宋体 / Noto Serif SC，`w: 900`）**，中文主标题不用毛笔字也不用 `F.sans`（唯一例外：YouTube 中英封面的**英文对照行**用 `F.sans` `w:800` 大字号，见 `references/youtube-export.md`）；正片标题只用系统 正片里的章节卡标题、引言、贴地巨字、结论大字（或按需口诀）、标题卡、徽章、胶囊标签都能用；字幕和正文永远固定 `F.sans`。能传字体的组件：`introCard({font})`、`chapterCard({font})`、`titleCard({f})`、`floorText({f})`、`tag({f})`、`badge({f})`、`bignum / stat / dataCard({f})`，以及 `txt` / `measure` 的 `f`。
 
 ## 2D 组件（engine.js）
 

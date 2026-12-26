@@ -809,7 +809,8 @@ function makeCarBody(color = K.white, o = {}) {
   g.traverse(m => { if (m.userData && m.userData.isCarWheel) wheels.push(m); });
   wheels.sort((a, b) => (a.position.x - b.position.x) || (a.position.z - b.position.z));
   g.userData.wheels = wheels;
-  g.userData.spin = function (t, v = 1) { wheels.forEach(w => w.userData.spin(t * v)); };
+  /* 注意：proto.clone() 会把子级 userData 走 JSON 深拷贝导致 wheel.userData.spin 丢失，这里做回退直接转内层 rot（children[0]） */
+  g.userData.spin = function (t, v = 1) { wheels.forEach(w => { if (w.userData && typeof w.userData.spin === 'function') w.userData.spin(t * v); else if (w.children && w.children[0]) w.children[0].rotation.y = -t * v; }); };
   return g;
 }
 
@@ -1231,7 +1232,8 @@ function buildCarBodyFresh(bodyColor, type) {
   });
   g.userData.wheels = wheels; g.userData.body = bodyMesh; g.userData.glass = cabMesh; g.userData.carType = type;
   g.userData.wheelSpec = { fx, rx, r: wheelR, w: wheelW, z: wheelZ };
-  g.userData.spin = function (t, v = 1) { wheels.forEach(w => w.userData.spin(t * v)); };
+  /* 注意：proto.clone() 会把子级 userData 走 JSON 深拷贝导致 wheel.userData.spin 丢失，这里做回退直接转内层 rot（children[0]） */
+  g.userData.spin = function (t, v = 1) { wheels.forEach(w => { if (w.userData && typeof w.userData.spin === 'function') w.userData.spin(t * v); else if (w.children && w.children[0]) w.children[0].rotation.y = -t * v; }); };
   return g;
 }
 /* 底盘 + 四轮（承载部件的底板）：地板 + 纵梁 + 横梁 + 车轴 + 悬架 */
@@ -1258,7 +1260,8 @@ function makeChassis(o = {}) {
     axle.rotation.x = Math.PI / 2; axle.position.set(x, 0.42, 0); g.add(axle);
   });
   g.userData.wheels = wheels; g.userData.plate = plate; g.userData.L = L; g.userData.W = Wd;
-  g.userData.spin = function (t, v = 1) { wheels.forEach(w => w.userData.spin(t * v)); };
+  /* 注意：proto.clone() 会把子级 userData 走 JSON 深拷贝导致 wheel.userData.spin 丢失，这里做回退直接转内层 rot（children[0]） */
+  g.userData.spin = function (t, v = 1) { wheels.forEach(w => { if (w.userData && typeof w.userData.spin === 'function') w.userData.spin(t * v); else if (w.children && w.children[0]) w.children[0].rotation.y = -t * v; }); };
   return g;
 }
 /* 车牌（带文字贴图） */

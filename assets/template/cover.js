@@ -1,24 +1,28 @@
 'use strict';
-/* 出封面：成片核验通过后一次出两张——抖音横版 4:3 与竖版 3:4。
- *   node cover.js                       # → 封面_横版4x3.jpg + 封面_竖版3x4.jpg
- *   node cover.js --name 油混为什么火     # → 油混为什么火_封面_横版4x3.jpg + ..._竖版3x4.jpg
- *   node cover.js --only h              # 只出横版（v 只出竖版）
+/* 出封面：默认出抖音横版 4:3 + 竖版 3:4（纯中文）。
+ *   node cover.js                                 # → 封面_横版4x3.jpg + 封面_竖版3x4.jpg（抖音默认）
+ *   node cover.js --name 油混为什么火              # → 油混为什么火_封面_横版4x3.jpg + ..._竖版3x4.jpg
+ *   node cover.js --only b --gl 2                  # → 封面_B站16x9.jpg（哔哩哔哩 16:9 纯中文）
+ *   node cover.js --only w --gl 2                  # → 封面_YouTube16x9.jpg（YouTube 16:9 中英双语）
+ *   node cover.js --only b,w --gl 2                # 多张同出（--only 支持逗号分隔）
  * 页面较重（要编译材质和阴影），所以多等几秒并轮询 __grab 是否就绪。
- * 出完必须打开看：标题不折行、模型四边不被裁、模型不压标题。 */
+ * 出完必须打开看：标题不折行/不裁字、英文大小合适、模型四边不被裁、模型不压字。 */
 const fs = require('fs');
 const path = require('path');
 const { openPage, parseArgs } = require('./cdp3');
 
 const a = parseArgs(process.argv.slice(2));
 const name = a.name ? String(a.name) + '_' : '';
-const only = a.only ? String(a.only) : '';
+const only = a.only ? String(a.only).split(',').map(s => s.trim()).filter(Boolean) : [];
 /* --gl 2：封面同样走 3D 层 2× 超采样 */
 const GLQ = a.gl ? '?gl=' + a.gl : '';
 
 const JOBS = [
   { key: 'h', page: 'cover_h.html', w: 1440, h: 1080, out: `${name}封面_横版4x3.jpg` },
   { key: 'v', page: 'cover_v.html', w: 1080, h: 1440, out: `${name}封面_竖版3x4.jpg` },
-].filter(j => !only || only === j.key);
+  { key: 'b', page: 'cover_b.html', w: 1920, h: 1080, out: `${name}封面_B站16x9.jpg` },
+  { key: 'w', page: 'cover_w.html', w: 1920, h: 1080, out: `${name}封面_YouTube16x9.jpg` },
+].filter(j => only.length ? only.includes(j.key) : (j.key === 'h' || j.key === 'v'));
 
 (async () => {
   for (const j of JOBS) {

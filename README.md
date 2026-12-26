@@ -80,7 +80,11 @@ npm install
    node audio.js                                        # 生成 bgm.wav 并混出 audio/mix.wav（渲染器读的是 mix.wav）
    node render.js --seconds 3 --out _chk/test.mp4       # 先试渲 3 秒验证 WebGL 管线
    node render.js --workers 4 --out 成片.mp4            # 正式全片渲染（多进程分段 + 拼接 + 混入 mix.wav）
-   node cover.js --name 我的选题                        # 出封面_横版4x3.jpg 与 封面_竖版3x4.jpg
+   node cover.js --name 我的选题                        # 出抖音封面_横版4x3.jpg 与 封面_竖版3x4.jpg
+   node cover.js --name 我的选题 --only b --gl 2         # 哔哩哔哩封面：16:9 纯中文（封面_B站16x9.jpg）
+   node cover.js --name 我的选题 --only w --gl 2         # YouTube 封面：16:9 中英双语同屏（封面_YouTube16x9.jpg）
+   # 用户要 YouTube 字幕时：先写 _chk/youtube_subs.json（固定 zh-TW/en/fr/de/ja/ko/es/ru/ar 9 语种逐句译文），再在工程根目录：
+   node "$S/scripts/export_youtube_subs.js" .           # 生成 多语言字幕/字幕_<code>.srt × 9 + YouTube上传说明.md（机检到 exit 0）
    ```
 
 如需全稿声学级 TTS 体检（改稿重配后强烈推荐）：
@@ -117,7 +121,7 @@ node "<skill>/scripts/export_srt.js" --only zh  # 只导出中文字幕
 | `scripts/patch_air_unit.js <工程目录或rigs.js>` | 轮胎升级圆润样条胎体 + `showPump` 气泵显隐控制 + `bare` 纯零件模式（末尾自动调用 `patch_pump_clean`） | 幂等 |
 | `scripts/patch_pump_clean.js <工程目录或rigs.js>` | **气泵四禁**：不落地、下面无任何托板/底板、周围无任何支架/门架、不摆在车轮旁——固定在气囊右前侧带自带橡胶减振脚垫，短管连下活塞 | 幂等 |
 
-模板工程内常用脚本（`assets/template/` 根目录）：`make_audio.js`（TTS 与时间轴）、`dump_shots.js`（导出分镜时间+排版机检）、`sheet.js`（全镜联系表）、`grab.js`（定点抓帧）、`audio.js`（配乐与混音）、`render.js`（多进程逐帧渲染）、`cover.js`（双封面）、`cover_h_shots.js` / `cover_v_shots.js`（封面分镜配置）、`rigs.js`（3D 资产库）、`shotlib.js`（2D 绘图组件库）。
+模板工程内常用脚本（`assets/template/` 根目录）：`make_audio.js`（TTS 与时间轴）、`dump_shots.js`（导出分镜时间+排版机检）、`sheet.js`（全镜联系表）、`grab.js`（定点抓帧）、`audio.js`（配乐与混音）、`render.js`（多进程逐帧渲染）、`cover.js`（封面任务 `--only h/v/b/w`：默认 h+v 抖音，b=B站 16:9 纯中文、w=YouTube 16:9 中英）、`cover_h_shots.js` / `cover_v_shots.js` / `cover_w_shots.js`（封面分镜配置）、`rigs.js`（3D 资产库）、`shotlib.js`（2D 绘图组件库）。
 
 ---
 
