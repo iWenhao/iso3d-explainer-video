@@ -335,17 +335,17 @@ function setRig(name) {
  *   2) 没写 chap 时，自动从这一章的第一句口播里提炼一个短句。 */
 let CHAPTERS = [];
 function summarizeChapter(t0, t1) {
+  /* 禁止截首句前 8 字冒充章节标题；优先取该段首句的完整 scene 名，缺 scene 才清洗首句短语 */
   const L = TL.lines || [], M = TL.marks || [];
-  let zh = '';
   for (let i = 0; i < L.length; i++) {
     const m = M[i];
-    if (m && m.t0 >= t0 - 0.05 && m.t0 < t1) { zh = L[i].zh || ''; break; }
+    if (m && m.t0 >= t0 - 0.05 && m.t0 < t1) {
+      if (m.scene) return String(m.scene).trim();
+      const zh = String(L[i].zh || '').replace(/[“”"《》「」]/g, '').replace(/[，。？！；：,.?!;:]/g, ' ').split(/\s+/)[0] || '';
+      return zh.trim();
+    }
   }
-  zh = zh.replace(/[“”"《》「」]/g, '').replace(/[，。？！、；：,.?!;:]/g, ' ').trim();
-  if (!zh) return '';
-  const first = zh.split(/\s+/)[0] || '';
-  const pick = first.length >= 4 ? first : zh.replace(/\s+/g, '');
-  return pick.length > 9 ? pick.slice(0, 8) + '…' : pick;
+  return '';
 }
 function deriveChapters() {
   const cards = SHOTS.filter(s => /^章\d+·/.test(s.name || ''));
