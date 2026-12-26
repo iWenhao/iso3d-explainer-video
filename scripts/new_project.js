@@ -19,7 +19,7 @@ fs.mkdirSync(dst, { recursive: true });
 fs.mkdirSync(path.join(dst, 'audio'), { recursive: true });
 
 let copied = 0, skipped = 0;
-/* 递归复制：模板里的子目录（fonts/ 字体包）也要带过去；已有文件不覆盖 */
+/* 递归复制：模板里的子目录（若有子目录）也要带过去；已有文件不覆盖 */
 function copyDir(src, dst) {
   fs.mkdirSync(dst, { recursive: true });
   for (const f of fs.readdirSync(src)) {

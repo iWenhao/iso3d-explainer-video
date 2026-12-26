@@ -32,7 +32,7 @@
 | 网络 | 合成配音时可用 | 调用微软在线 Edge TTS（`msedge-tts`） |
 | GPU | 可选 | 默认使用显卡硬件 WebGL（Intel 核显即可）；无显卡自动回退软件光栅（`ISO3D_RENDER=sw` 可强制软件） |
 
-模板工程只依赖一个 npm 包：`msedge-tts`。首次起新工程后在工程目录执行 `npm install`（或由 Agent 自动安装）。模板自带开源展示字体包（马善政毛笔楷书、龙藏体，SIL OFL 许可，见 `assets/template/fonts/`）。
+模板工程只依赖一个 npm 包：`msedge-tts`。首次起新工程后在工程目录执行 `npm install`（或由 Agent 自动安装）。**字体只用操作系统字体，Skill 不捆绑任何第三方 TTF 字体包**（封面固定系统粗宋体 `F.serif`，正片字幕正文固定 `F.sans`）。
 
 ---
 
@@ -130,7 +130,7 @@ iso3d-explainer-video/
 │   └── pitfalls.md                # 历次返修踩坑复盘（车模放样、TTS、硬切、气泵四禁等）
 ├── scripts/                       # 建工程、静态机检、声学体检、遮挡机检、字幕导出、模型补丁
 └── assets/
-    ├── template/                  # 新工程模板（含 engine.js、shots.js、rigs.js、fonts/ 等）
+    ├── template/                  # 新工程模板（含 engine.js、shots.js、rigs.js 等，无外部字体包）
     └── patches/                   # 幂等补丁用的模型代码块（车模、多车队列、2D 类比图标等）
 ```
 
@@ -149,5 +149,5 @@ iso3d-explainer-video/
 
 ## 许可说明
 
-- 代码与文档遵循仓库开源许可；模板内附带的马善政毛笔楷书（MaShanZheng）与龙藏体（LongCang）字体采用 **SIL Open Font License 1.1**，授权文本见 `assets/template/fonts/OFL-*.txt`。
+- 本仓库只包含代码与文档，**不分发任何第三方字体文件**；渲染使用操作系统自带字体（微软雅黑、宋体、楷体，或 Linux 下 Noto Sans/Serif CJK 回退字体）。
 - 配音使用微软 Edge 在线语音服务（`zh-CN-YunyangNeural` 等），公开发布成片时请自行确认平台对合成语音的标识要求。

@@ -36,7 +36,7 @@ function ptSetup(rig, o = {}) {
 }
 
 /* 贴地透视巨字（风格标志性元素）：带 skew 的压扁大字，用来做「一个数字砸下来」
- * o.f 可换字体：默认 F.num（黑体数字），想用毛笔 / 手写就传 F.brush / F.hand（字重自动按 400） */
+ * o.f 可换字体：默认 F.num（黑体数字），换标题字体可传系统字体 F.serif / F.kai */
 function floorText(g, s, x, y, o = {}) {
   const a = o.a === undefined ? 1 : o.a;
   if (a <= 0.003) return;
@@ -62,7 +62,7 @@ function floorText(g, s, x, y, o = {}) {
  *   source 出处，例：'—— 中国汽车流通协会，2024'（可省）
  *   rig / update / cam  想让模型在引言里动起来时传；不传就只画浅色地面
  *   chap   放第 1 镜时进度条第 1 段的标签，默认「开篇」（硬规则 17：第 1 段固定叫「开篇」）
- *   font   引言正文字体，默认楷体 F.kai；想更醒目可传 F.brush（毛笔）或 F.hand（手写）
+ *   font   引言正文字体，默认楷体 F.kai；想换衬线标题可传 F.serif（粗宋体）
  *   默认 trans: 'cut'——第 1 镜不能用 fade，淡入会让首帧发暗；首帧在动靠的是负延迟入场 */
 function introCard(o) {
   const acc = o.accent || C.teal;
@@ -113,7 +113,7 @@ function introCard(o) {
  *   card = true 固定透传给镜头，供 audio.js 识别章节卡留白段（不按 /^章/ 猜）
  *   name = 默认 '章节卡·'+title（不切进度条段）；只有显式传 '章N·…' 才会切出一段进度条
  *   chap = 仅在该卡显式作为段起点（name 以 章N· 开头）时作为进度条段标签，写对象/类型名
- *   font = 标题字体，默认衬线 F.serif；相邻两张章节卡要换版式时也可以换字体（F.brush / F.hand）
+ *   font = 标题字体，默认衬线 F.serif；相邻两张章节卡要换版式时也可以换字体（F.serif / F.kai）
  *   accent / tagColor / subColor 可选，默认青绿（C.teal / '#04231f' / C.tealD） */
 function chapterCard(o) {
   const no = o.no, title = o.title;
@@ -181,7 +181,7 @@ function note(g, s, o = {}) {
   txt(g, s, W - 96, y, { fs: o.fs || 24, w: 600, color: C.faint, align: 'right' });
   g.restore();
 }
-/* 标题卡：白底 + 强调条 + 标题 + 副标题，宽度按文字自适应；o.f 可给标题换展示字体（F.brush / F.hand） */
+/* 标题卡：白底 + 强调条 + 标题 + 副标题，宽度按文字自适应；o.f 可给标题换展示字体（F.serif / F.kai） */
 function titleCard(g, lt, title, sub, o = {}) {
   const d = o.d === undefined ? 0.15 : o.d;
   const out = o.out === undefined ? 1 : 1 - P(lt, o.out, 0.2);

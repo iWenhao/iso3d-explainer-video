@@ -54,15 +54,13 @@ projObj(obj, off)           // 某个 3D 对象（+偏移）→ 屏幕像素
 |---|---|
 | `F.sans` | 微软雅黑 / Noto Sans SC（字幕、正文固定用它） |
 | `F.num` | Noto Sans SC（数字） |
-| `F.serif` | 思源宋体（章节卡标题默认） |
-| `F.kai` | 霞鹜文楷 / 楷体（引言、出处） |
-| `F.hei` | 阿里巴巴普惠体（标题黑体） |
-| `F.brush` | 马善政毛笔楷书（字体包，仅限正片大字标题，禁用于封面） |
-| `F.hand` | 龙藏体（字体包，副标题 / 标签，正片也可用） |
+| `F.serif` | 思源宋体 / 宋体（封面固定 `w:900`、章节卡标题默认） |
+| `F.kai` | 楷体 KaiTi（引言、出处） |
+| `F.hei` | 微软雅黑 / Noto Sans SC（标题黑体） |
 
-字体包在 `assets/template/fonts/`（OFL 开源，可商用），由 `engine.js` 的 `FONT_PACK` 在启动时用 FontFace 加载；缺文件自动回退系统字体。**全片 ≤3 种字体**；字体包两款只有一个字重，用 `txt()` / `measure()` 时字重自动按 400 走，不要直接写 `g.font = '900 … "IsoBrush"'`（会假粗）。加新字体见 `fonts/README.md`。
+只用系统字体，**不随 Skill 捆绑任何第三方字体包**（2026-12-26 用户确认去掉字体包），也不用 FontFace 额外加载字体。**全片 ≤3 种字体**。
 
-**封面主标题固定用 `F.serif`（思源宋体 / Noto Serif SC，`w: 900`）**，不用 `F.brush` 也不用 `F.sans`；`F.brush` / `F.hand` 两款展示字体用于正片：正片里的章节卡标题、引言、贴地巨字、结论大字（或按需口诀）、标题卡、徽章、胶囊标签都能用；字幕和正文永远固定 `F.sans`。能传字体的组件：`introCard({font})`、`chapterCard({font})`、`titleCard({f})`、`floorText({f})`、`tag({f})`、`badge({f})`、`bignum / stat / dataCard({f})`，以及 `txt` / `measure` 的 `f`。
+**封面主标题固定用 `F.serif`（思源宋体 / Noto Serif SC，`w: 900`）**，不用毛笔字也不用 `F.sans`；正片标题只用系统 正片里的章节卡标题、引言、贴地巨字、结论大字（或按需口诀）、标题卡、徽章、胶囊标签都能用；字幕和正文永远固定 `F.sans`。能传字体的组件：`introCard({font})`、`chapterCard({font})`、`titleCard({f})`、`floorText({f})`、`tag({f})`、`badge({f})`、`bignum / stat / dataCard({f})`，以及 `txt` / `measure` 的 `f`。
 
 ## 2D 组件（engine.js）
 
@@ -82,9 +80,9 @@ projObj(obj, off)           // 某个 3D 对象（+偏移）→ 屏幕像素
 | 函数 | 用途 |
 |---|---|
 | `introCard({quote, source, en, line, to, lead, tail, rig, update, cam, accent, chap, font, fs})` | **可选开场引言卡（仅按需使用时放第 1 镜）**：引言正文 + 出处（可带英文行）；默认 `trans: 'cut'`、负延迟入场，首帧就是亮的且在动；`chap` 是进度条第 1 段「开篇」的标签（默认就是 `'开篇'`，不要改成别的名字）；`font` 默认楷体 `F.kai` |
-| `chapterCard({no, title, en, sub, line, to, lead, tail, accent, tagColor, subColor, font, name})` | 章节卡（默认青绿；固定带 `card: true` 供配乐识别留白；默认镜头名 `章节卡·标题` **不切进度条段**；只有显式传 `name:'章N·…'` 并配 `chap` 才作为段起点；`font` 默认衬线，可换 `F.brush` / `F.hand`） |
+| `chapterCard({no, title, en, sub, line, to, lead, tail, accent, tagColor, subColor, font, name})` | 章节卡（默认青绿；固定带 `card: true` 供配乐识别留白；默认镜头名 `章节卡·标题` **不切进度条段**；只有显式传 `name:'章N·…'` 并配 `chap` 才作为段起点；`font` 默认衬线，可换 `F.serif` / `F.kai`） |
 | `dataCard(g, x, y, w, h, {a, k, v, u, color, accent, fs, f})` | 数据卡片（`f` 传给大数字） |
-| `floorText(g, s, x, y, {fs, a, c0, c1, glow, skew, sy, f})` | 贴地透视巨字（`f` 默认 `F.num`，可换 `F.brush` / `F.hand`） |
+| `floorText(g, s, x, y, {fs, a, c0, c1, glow, skew, sy, f})` | 贴地透视巨字（`f` 默认 `F.num`，可换 `F.serif` / `F.kai`） |
 | `setBar(barObj, H)` | 把立体柱升到 H 高 |
 | `ptSetup(rig, {eng, p1, p3, bat, clutch, t, roll, flow})` | 装配动力总成并开关能量流 |
 | `kicker(g, s, {x, y, fs, color, a})` | 左上角小标：强调色竖条 + 一行字（这条讲什么） |
