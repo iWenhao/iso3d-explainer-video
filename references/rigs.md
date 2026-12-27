@@ -10,7 +10,7 @@
 | `mGlow(c, ei)` | 自发光（灯组、指示灯） |
 | `mGlass(c)` | 深色玻璃（车窗、屏幕底） |
 
-软件渲染下 PBR 很慢，**只用 Lambert 和 Phong**。大面积的白色壳体、彩色电芯、车身用 `mSatin`，其余用 Lambert。
+**材质分层原则（2026-12-27 更新，硬规则 29）**：背景陪衬白模件与大面积车身/壳体用 Lambert、Phong 和 `mSatin`（省面省算力、风格干净统一）；**主角机械总成（减振器、弹簧、活塞阀组、电磁阀、油液回路等）默认改用 `assets/parts/` 的 PBR 精修零件（`MeshPhysicalMaterial`/`MeshStandardMaterial` + `bindEnv` 局部摄影棚 envMap）**。正式渲染走硬件加速 `node render.js --gl 2 --workers 2`（已验证 `--use-angle=d3d11` 用 Intel Iris Xe 正常出帧），严禁用软件渲染跑全片 PBR。精修零件库和已验收总成用法见 `assets/parts/README.md`；`new_project.js` 起的新工程已自动拷入并预接 `precision_parts.js` / `precision_assemblies.js`。
 
 ## 配色
 

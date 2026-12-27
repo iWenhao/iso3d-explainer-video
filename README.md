@@ -128,7 +128,7 @@ node "<skill>/scripts/export_srt.js" --only zh  # 只导出中文字幕
 | `scripts/lint_tts.js [script.js]` | 多音字 `say` 同音锁字、禁阿拉伯数字与连写英文大写缩写（含小写的自然英文单词允许按词读，不拆字母）；年份后空格防「二→两」变调、问号不许改逗号防吞尾字、`拆，减振` 防误并词 | 0 / 1 / 2 |
 | `scripts/audit_tts.js <工程目录>` | 声学级全稿体检：开启 TTS WordBoundary + 20ms 滑窗 RMS，抓「无标点词内缝隙 >0.12s」和「实词能量低于邻字 28% 疑似吞字」（自动排除轻声助词），报告写 `_chk/tts_precise_audit.json` | 0 / 1 / 2 |
 | `scripts/check_occlusion.js [dir]` | 差分法取 3D 模型像素掩码 × 离屏 2D 不透明像素，统计总遮挡率、字幕带遮挡、连片遮挡格与质心窗口遮挡；`card:true`、无 rig 或显式 `allowOverlayOnModel:true` 豁免 | 0 / 1 / 2 |
-| `scripts/new_project.js --dir <dir>` | 从 `assets/template` 幂等复制新工程并改写页面标题 | 0 / 1 |
+| `scripts/new_project.js --dir <dir>` | 从 `assets/template` 幂等复制新工程并改写页面标题，自动拷入 `assets/parts/` 精修模块并预接各 HTML `<script>` | 0 / 1 |
 | `scripts/patch_susp_v2.js <工程目录或rigs.js>` | 悬架与车型模型 v2 补丁：注入曲面放样车模与 `carsRow` 多车组件、去轮下黄垫块、去气囊顶部大平板与跨件连板（末尾自动调用 `patch_pump_clean`） | 幂等 |
 | `scripts/patch_air_unit.js <工程目录或rigs.js>` | 轮胎升级圆润样条胎体 + `showPump` 气泵显隐控制 + `bare` 纯零件模式（末尾自动调用 `patch_pump_clean`） | 幂等 |
 | `scripts/patch_pump_clean.js <工程目录或rigs.js>` | **气泵四禁**：不落地、下面无任何托板/底板、周围无任何支架/门架、不摆在车轮旁——固定在气囊右前侧带自带橡胶减振脚垫，短管连下活塞 | 幂等 |
@@ -153,6 +153,8 @@ iso3d-explainer-video/
 ├── scripts/                       # 建工程、静态机检、声学体检、遮挡机检、字幕导出、模型补丁
 └── assets/
     ├── template/                  # 新工程模板（含 engine.js、shots.js、rigs.js 等，无外部字体包）
+    ├── parts/                     # PBR 精修零件库与已验收机械总成包（摩托后减/CDC 半剖，硬规则 29 默认精修标准）
+    ├── voice/                     # 默认豆包原生配音 C 小样音色锚点与配置
     └── patches/                   # 幂等补丁用的模型代码块（车模、多车队列、2D 类比图标等）
 ```
 

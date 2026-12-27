@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>减振软硬篇 · 精修样张测试</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; background: #f1f5fa; }
+  #gl { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+  #out { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+</style>
+</head>
+<body>
+<canvas id="gl" width="1920" height="1080"></canvas>
+<canvas id="out" width="1920" height="1080"></canvas>
+<script src="../three.min.js"></script>
+<script src="precision_parts.js"></script>
+<script>
+(function () {
+  const T = THREE;
+  const W = 1920, H = 1080;
+  const out = document.getElementById('out');
+  const ctx = out.getContext('2d');
+  const P = window.PrecisionParts;
+  const renderer = P.setupRenderer(document.getElementById('gl'), W, H, 2);
+  const envTex = P.makeStudioEnv(renderer);
+
+  // 精确把世界焦点 focusWorld 放到屏幕像素 (px, py)：通过相机沿自身右/上方向平移实现，不改变透视
+  function makeSceneCam(camPos, focusWorld, px, py, zoom) {
+    const scene = P.setupScene(envTex);
+    const cam = new T.PerspectiveCamera(32, W / H, 0.1, 140);
+    cam.position.set(camPos[0], camPos[1], camPos[2]);
+    cam.zoom = zoom || 1;
+    cam.lookAt(focusWorld);
+    cam.updateProjectionMatrix();
+    const dist = cam.position.distanceTo(focusWorld);
+    const halfH = dist * Math.tan(T.MathUtils.degToRad(cam.fov / 2)) / cam.zoom;
+    const worldPerPx = (2 * halfH) / H;
+    const right = new T.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+    const up = new T.Vector3(0, 1, 0).applyQuaternion(cam.quaternion);
+    const shift = right.multiplyScalar((W / 2 - px) * worldPerPx).add(up.multiplyScalar((py - H / 2) * worldPerPx));
+    cam.position.add(shift);
+    const newTarget = focusWorld.clone().add(shift);
+    cam.lookAt(newTarget);
+    cam.updateProjectionMatrix();
+    return { scene, cam };
+  }
+
+  function orientCutToCamera(cutGroup, hostGroup, cam) {
+    hostGroup.updateMatrixWorld(true);
+    const localCam = hostGroup.worldToLocal(cam.getWorldPosition(new T.Vector3()));
+    cutGroup.rotation.y = -Math.atan2(localCam.z, localCam.x);
+  }
+
+  function proj(cam, group, lx, ly, lz) {
+    group.updateMatrixWorld(true);
+    const v = group.localToWorld(new T.Vector3(lx, ly, lz)).project(cam);
+    return { x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H };
+  }
+
+  function screenBBox(cam, obj) {
+    obj.updateMatrixWorld(true);
+    const b = new T.Box3().setFromObject(obj);
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+      const v = new T.Vector3(x, y, z).project(cam);
+      const sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+      minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+      minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+    }
+    return { x: Math.round(minX), y: Math.round(minY), w: Math.round(maxX - minX), h: Math.round(maxY - minY) };
+  }
+
+  function rr(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  function drawHeader(g, kicker, title) {
+    g.save();
+    g.font = '600 23px "Microsoft YaHei","微软雅黑",sans-serif';
+    g.fillStyle = '#5b6d80'; g.fillText(kicker, 84, 72);
+    g.font = '800 50px "Microsoft YaHei","微软雅黑",sans-serif';
+    g.fillStyle = '#152434'; g.fillText(title, 82, 132);
+    g.fillStyle = '#16b8a6'; rr(g, 84, 150, 96, 6, 3); g.fill();
+    g.restore();
+  }
+
+  // 折线引线（支持任意路径点，端点带白圈靶标）
+  function drawPolyLeader(g, pts, color) {
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+    g.strokeStyle = 'rgba(255,255,255,0.96)'; g.lineWidth = 8; g.stroke();
+    g.strokeStyle = color; g.lineWidth = 3; g.stroke();
+    const e = pts[pts.length - 1];
+    g.beginPath(); g.arc(e.x, e.y, 10, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill();
+    g.lineWidth = 3.5; g.strokeStyle = color; g.stroke();
+    g.beginPath(); g.arc(e.x, e.y, 3.4, 0, Math.PI * 2); g.fillStyle = color; g.fill();
+    g.restore();
+  }
+
+  function drawCard(g, x, y, w, h, accent, tag, title, sub) {
+    g.save();
+    g.shadowColor = 'rgba(25,42,68,0.11)'; g.shadowBlur = 24; g.shadowOffsetY = 8;
+    rr(g, x, y, w, h, 22); g.fillStyle = 'rgba(255,255,255,0.97)'; g.fill();
+    g.shadowColor = 'transparent';
+    g.lineWidth = 1.5; g.strokeStyle = '#dde7f1'; g.stroke();
+    g.fillStyle = accent; rr(g, x + 22, y + 22, 7, h - 44, 4); g.fill();
+    g.font = '700 22px "Microsoft YaHei","微软雅黑",sans-serif'; g.fillStyle = accent;
+    g.fillText(tag, x + 42, y + 42);
+    g.font = '800 34px "Microsoft YaHei","微软雅黑",sans-serif'; g.fillStyle = '#152434';
+    g.fillText(title, x + 42, y + 88);
+    if (sub) {
+      g.font = '400 21px "Microsoft YaHei","微软雅黑",sans-serif'; g.fillStyle = '#617285';
+      g.fillText(sub, x + 42, y + h - 20);
+    }
+    g.restore();
+  }
+
+  function buildGuideSeal(rOut, rBore, y, m) {
+    const g = new T.Group();
+    const h = 0.22, r1 = rBore + (rOut - rBore) * 0.72;
+    g.add(P.lathe([
+      [rBore, -h / 2], [r1, -h / 2], [r1, -h / 2 + 0.03], [rOut, -h / 2 + 0.03],
+      [rOut, h / 2 - 0.03], [r1, h / 2 - 0.03], [r1, h / 2], [rBore, h / 2], [rBore, -h / 2]
+    ], m.mAlum, 80));
+    g.add(P.torus(rBore + 0.02, 0.024, m.mSealRed, -0.04));
+    g.add(P.torus(rBore + 0.016, 0.02, m.mRubber, 0.045));
+    g.add(P.torus(r1 + 0.014, 0.012, m.mCut, h / 2 - 0.008));
+    g.position.y = y;
+    return g;
+  }
+
+  /* ================= 样张 1：摩托后减「外簧内减」半剖 ================= */
+  function renderMoto() {
+    const m = P.makeMats();
+    const focus = new T.Vector3(0, 2.8, 0);
+    const { scene, cam } = makeSceneCam([8.2, 8.2, 14.4], focus, 665, 498, 1.13);
+
+    const shock = new T.Group();
+    shock.rotation.z = -0.22; // 斜置约 12.6°
+    shock.position.set(0, 0.22, 0);
+    scene.add(shock);
+    scene.add(P.contactShadow(2.6, 1.9, 0.58, -0.1, 0, 0.01));
+
+    shock.add(P.eyelet(0.27, 0.088, m, 0.34, 0.78));
+    shock.add(P.cyl(0.18, 0.52, m.mAlum, 0.68));
+    shock.add(P.cyl(0.68, 0.14, m.mAlum, 0.92));
+    shock.add(P.torus(0.66, 0.026, m.mCut, 0.99));
+
+    const cutWrap = new T.Group();
+    shock.add(cutWrap);
+    const openDeg = 142;
+    // 外筒真壁厚半剖（0.66 / 0.55，壁厚 0.11）— 用 [外壳白, 切面钢, 内壁冷灰]
+    cutWrap.add(P.sectorTube(0.66, 0.55, 2.74, 2.37, [m.mShell, m.mCut, m.mInner], openDeg));
+
+    // 底部氮气室（冰蓝）+ 浮动活塞 + 减振油腔（低于主阀组，绝不埋活塞）
+    const gasMat = new T.MeshStandardMaterial({ color: 0xaed9e8, roughness: 0.32, metalness: 0.08 });
+    cutWrap.add(P.sectorDisc(0.548, 0.36, 1.16, gasMat, openDeg));
+    cutWrap.add(P.cyl(0.546, 0.06, m.mAlum, 1.37)); // 浮动分隔活塞
+
+    const openRad = openDeg * Math.PI / 180;
+    const a0 = openRad / 2, span = Math.PI * 2 - openRad;
+    const oilCut = new T.MeshStandardMaterial({ color: 0xf48c1d, roughness: 0.2, metalness: 0.06 });
+    const oilSkin = new T.MeshStandardMaterial({ color: 0xd97712, roughness: 0.26, metalness: 0.08 });
+    const oilTopMat = new T.MeshStandardMaterial({ color: 0xffb345, roughness: 0.18, metalness: 0.12 });
+    const oilMesh = new T.Mesh(P.sectorGeo(0.548, 0.0005, 0.8, a0, span, 96), [oilSkin, oilSkin, oilCut]);
+    oilMesh.position.y = 1.4 + 0.4; cutWrap.add(oilMesh);
+    const oilSurf = new T.Mesh(P.sectorGeo(0.55, 0.0005, 0.022, a0, span, 96), [oilTopMat, oilTopMat, oilTopMat]);
+    oilSurf.position.y = 2.2; cutWrap.add(oilSurf);
+
+    // 主活塞（真 8 孔打通，高出油面）+ 上下叠片阀组 + 螺母 + 镀铬亮杆
+    const pistonY = 2.56;
+    const mainPiston = P.holedPiston(0.54, 0.14, 8, 0.35, 0.074, m).translateY(pistonY);
+    cutWrap.add(mainPiston);
+    const compShim = P.shimStack([0.24, 0.29, 0.34, 0.40, 0.45], pistonY - 0.166, 0.019, 0.006, m.mShim);
+    const rebShim = P.shimStack([0.44, 0.38, 0.32, 0.26], pistonY + 0.084, 0.019, 0.006, m.mShim);
+    shock.add(compShim, rebShim);
+    shock.add(P.hexNut(0.11, 0.1, m.mDarkSteel, rebShim.userData.topY + 0.05));
+    shock.add(P.cyl(0.1, 2.86, m.mChrome, (2.55 + 5.41) / 2, 72));
+
+    shock.add(buildGuideSeal(0.55, 0.1, 3.72, m));
+
+    // 顶部橡胶缓冲块（肋纹清晰）
+    const bumpStop = new T.Group();
+    bumpStop.add(P.cyl(0.21, 0.34, m.mRubber, 0));
+    for (let i = 0; i < 4; i++) bumpStop.add(P.torus(0.21, 0.024, m.mRubber, -0.12 + i * 0.08));
+    bumpStop.position.y = 4.2; shock.add(bumpStop);
+
+    // 预载阶梯调节环（带扳手齿槽）
+    const preload = new T.Group();
+    preload.add(P.cyl(0.8, 0.1, m.mAlum, 0));
+    preload.add(P.cyl(0.76, 0.08, m.mCut, 0.09));
+    for (let i = 0; i < 18; i++) {
+      const a = i * Math.PI * 2 / 18;
+      const tooth = new T.Mesh(new T.BoxGeometry(0.06, 0.08, 0.09), m.mDarkSteel);
+      tooth.position.set(0.8 * Math.cos(a), 0, 0.8 * Math.sin(a)); tooth.rotation.y = -a;
+      preload.add(tooth);
+    }
+    preload.position.y = 1.26; shock.add(preload);
+
+    // 上下弹簧座（加大口径与外径）+ 粗钢丝低圈数弹簧（圈间通透）
+    shock.add(P.springPerch(0.68, 1.46, false, m, 1.44));
+    shock.add(P.springPerch(0.24, 1.46, true, m, 4.64));
+    shock.add(P.cyl(0.28, 0.18, m.mDarkSteel, 4.76));
+    const spring = P.coilSpring(1.2, 0.118, 1.62, 2.88, 5.4, m.mSpring);
+    shock.add(spring);
+
+    shock.add(P.cyl(0.34, 0.12, m.mAlum, 5.24));
+    shock.add(P.hexNut(0.12, 0.12, m.mDarkSteel, 5.34));
+    shock.add(P.eyelet(0.25, 0.082, m, 5.62, 0.78));
+
+    orientCutToCamera(cutWrap, shock, cam);
+    scene.updateMatrixWorld(true);
+
+    renderer.render(scene, cam);
+    ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(renderer.domElement, 0, 0, W, H);
+
+    drawHeader(ctx, '精修样张 01 · 摩托后减结构拆解（纯代码建模）', '外圈弹簧，中心减振器');
+
+    // 锚点 1：簧圈曲线上屏幕最靠右、且落在中段的一点（真实钢丝表面）
+    let pSpring = null;
+    const curve = spring.userData.curve;
+    for (let i = 0; i <= 400; i++) {
+      const pLocal = curve.getPoint(i / 400);
+      const pW = spring.localToWorld(pLocal.clone());
+      const sp = pW.clone().project(cam);
+      const sx = (sp.x * 0.5 + 0.5) * W, sy = (-sp.y * 0.5 + 0.5) * H;
+      if (sy > 380 && sy < 560 && (!pSpring || sx > pSpring.sx)) pSpring = { x: sx, y: sy, sx };
+    }
+
+    // 锚点 2：纯数学二维遮挡判定——要求候选点在剖切开口视线扇区内，且屏幕投影离每根簧丝投影中心 ≥32px
+    const curvePtsScreen = [];
+    for (let i = 0; i <= 600; i++) {
+      const wp = spring.localToWorld(curve.getPoint(i / 600));
+      const sp = wp.project(cam);
+      curvePtsScreen.push([(sp.x * 0.5 + 0.5) * W, (-sp.y * 0.5 + 0.5) * H]);
+    }
+    const aOpenLocal = -cutWrap.rotation.y; // cutWrap 开口朝本地 (cos aOpenLocal, 0, sin aOpenLocal)
+    const halfOpen = (openDeg * Math.PI / 180) / 2 - 0.08;
+    let bestAnchor = null;
+    for (let y = 2.32; y <= 3.8; y += 0.045) {
+      for (let da = -halfOpen; da <= halfOpen; da += Math.PI / 90) {
+        const a = aOpenLocal + da;
+        for (const r of [0.08, 0.22, 0.36, 0.48]) {
+          const wp = shock.localToWorld(new T.Vector3(r * Math.cos(a), y, r * Math.sin(a)));
+          const sp = wp.project(cam);
+          const sx = (sp.x * 0.5 + 0.5) * W, sy = (-sp.y * 0.5 + 0.5) * H;
+          let minD2 = 1e9;
+          for (let i = 0; i < curvePtsScreen.length; i++) {
+            const dx = sx - curvePtsScreen[i][0], dy = sy - curvePtsScreen[i][1];
+            const d2 = dx * dx + dy * dy;
+            if (d2 < minD2) { minD2 = d2; if (minD2 < 1024) break; }
+          }
+          if (minD2 < 32 * 32) continue;
+          const score = Math.hypot(sx - 855, sy - 515);
+          if (!bestAnchor || score < bestAnchor.score) bestAnchor = { x: sx, y: sy, score };
+        }
+      }
+    }
+    const pInner = bestAnchor || proj(cam, shock, 0.28, pistonY + 0.08, 0.2);
+
+    // 卡片 1：右侧上卡 → 弹簧右外缘（简短直引线，不穿簧圈）
+    const c1 = { x: 1210, y: 206, w: 630, h: 152 };
+    drawPolyLeader(ctx, [{ x: c1.x, y: c1.y + 76 }, { x: 1100, y: c1.y + 76 }, pSpring], '#cf9010');
+    // 卡片 2：右侧中卡 → 内部活塞阀组（折线绕到切窗右缘再指向活塞）
+    const c2 = { x: 1210, y: 446, w: 630, h: 152 };
+    drawPolyLeader(ctx, [{ x: c2.x, y: c2.y + 76 }, { x: Math.max(c2.x - 60, pInner.x + 120), y: c2.y + 76 }, { x: Math.max(c2.x - 60, pInner.x + 120), y: pInner.y }, pInner], '#e97f12');
+
+    drawCard(ctx, c1.x, c1.y, c1.w, 156, '#cf9010', '外圈弹簧 · 管撑住', '压弯了，想把车弹回原位', '力从上下弹簧座传给车身，不直接泡油');
+    drawCard(ctx, c2.x, c2.y, c2.w, 156, '#e97f12', '中心减振器 · 管拉住', '油挤小孔费劲，把晃动吃掉', '切开看：活塞真孔打通，上下各一摞阀片');
+
+    // 底部右侧总结卡（无引线，避免乱线）
+    drawCard(ctx, 1210, 686, 630, 156, '#52738f', '为什么很多人分不清', '它俩套在一起，各干各的活', '换空气悬架，多半只换外面这根弹簧');
+
+    // 左下简洁对比注卡（放在左下留白区，不碰模型）
+    drawCard(ctx, 76, 694, 336, 156, '#16b8a6', '一张图分清两者', '弹簧撑重量', '减振器管「不来回晃」');
+
+    window.__sampleStats = {
+      shockBBox: screenBBox(cam, shock),
+      anchors: { pSpring, pInner }
+    };
+  }
+
+  /* ================= 样张 2：CDC 真壁厚双筒半剖 + 电磁阀 + 针阀放大镜 ================= */
+  function buildCdc() {
+    const m = P.makeMats();
+    const focus = new T.Vector3(0, 2.85, 0);
+    const { scene, cam } = makeSceneCam([9.0, 8.6, 15.2], focus, 885, 494, 1.25);
+
+    const unit = new T.Group();
+    unit.position.set(0, 0.08, 0);
+    scene.add(unit);
+    scene.add(P.contactShadow(2.5, 1.9, 0.58, 0, 0, 0.01));
+
+    unit.add(P.eyelet(0.27, 0.085, m, 0.34, 0.85));
+    unit.add(P.cyl(0.22, 0.46, m.mAlum, 0.68));
+    unit.add(P.cyl(0.87, 0.13, m.mAlum, 0.88));
+
+    const cutWrap = new T.Group();
+    unit.add(cutWrap);
+    const openDeg = 136;
+    // 外储油筒 0.86/0.75（壁厚 0.11）+ 内工作缸 0.58/0.52（壁厚 0.06）双筒剖开
+    cutWrap.add(P.sectorTube(0.86, 0.75, 3.26, 2.51, [m.mShell, m.mCut, m.mInner], openDeg));
+    cutWrap.add(P.sectorTube(0.58, 0.52, 3.0, 2.52, [m.mShell, m.mCut, m.mInner], openDeg));
+
+    const oilCut = new T.MeshStandardMaterial({ color: 0xf48c1d, roughness: 0.2, metalness: 0.06 });
+    const oilSkin = new T.MeshStandardMaterial({ color: 0xd97712, roughness: 0.26, metalness: 0.08 });
+    const openRad = openDeg * Math.PI / 180;
+    const a0 = openRad / 2, span = Math.PI * 2 - openRad;
+    // 外腔油液（内外筒夹层储油，液面较低）与内腔油液（低于主阀组）
+    const outerOil = new T.Mesh(P.sectorGeo(0.748, 0.582, 1.16, a0, span, 96), [oilSkin, oilSkin, oilCut]);
+    outerOil.position.y = 0.95 + 0.58; cutWrap.add(outerOil);
+    const innerOil = new T.Mesh(P.sectorGeo(0.518, 0.105, 1.32, a0, span, 96), [oilSkin, oilSkin, oilCut]);
+    innerOil.position.y = 1.05 + 0.66; cutWrap.add(innerOil);
+
+    // 底阀（底座阀孔圆盘 + 底部阀片叠组）
+    cutWrap.add(P.holedPiston(0.515, 0.12, 6, 0.32, 0.07, m).translateY(1.12));
+    unit.add(P.shimStack([0.22, 0.27, 0.32, 0.37], 0.98, 0.017, 0.006, m.mShim));
+
+    // 主活塞（真 8 孔）+ 复原/压缩叠片阀组（完整露在油面上方！）+ 螺母
+    const py = 2.94;
+    cutWrap.add(P.holedPiston(0.515, 0.15, 8, 0.33, 0.07, m).translateY(py));
+    const comp = P.shimStack([0.22, 0.27, 0.32, 0.37, 0.42], py - 0.168, 0.019, 0.006, m.mShim);
+    const reb = P.shimStack([0.41, 0.355, 0.30, 0.245], py + 0.088, 0.019, 0.006, m.mShim);
+    unit.add(comp, reb);
+    unit.add(P.hexNut(0.11, 0.1, m.mDarkSteel, reb.userData.topY + 0.05));
+
+    unit.add(P.cyl(0.105, 2.95, m.mChrome, (2.88 + 5.83) / 2, 72));
+    unit.add(buildGuideSeal(0.52, 0.105, 4.02, m));
+    unit.add(P.torus(0.75, 0.026, m.mCut, 4.14));
+    unit.add(P.cyl(0.32, 0.12, m.mAlum, 5.32));
+    unit.add(P.hexNut(0.12, 0.11, m.mDarkSteel, 5.42));
+    unit.add(P.eyelet(0.25, 0.08, m, 5.7, 0.85));
+
+    // 剖切开口朝向角（世界方位角 aOpen：开口方向单位向量 = (cos aOpen, 0, sin aOpen)）
+    orientCutToCamera(cutWrap, unit, cam);
+    scene.updateMatrixWorld(true);
+    const localCam = unit.worldToLocal(cam.getWorldPosition(new T.Vector3()));
+    const aOpen = Math.atan2(localCam.z, localCam.x);
+    // 电磁阀放在镜头左侧法向侧旁（aOpen + 1.52 rad，约偏左 87°），完全不挡正前剖窗
+    const aSol = aOpen + 1.52;
+    const sol = new T.Group();
+    sol.position.set(Math.cos(aSol) * 1.32, 0, Math.sin(aSol) * 1.32);
+    sol.rotation.y = -aSol; // sol 本地 +X 指向外侧（远离筒身）
+    unit.add(sol);
+
+    // 连接铸造桥（从外筒壁 r=0.82 连到电磁阀壳体内侧）
+    const bridge = new T.Mesh(new T.BoxGeometry(0.52, 0.62, 0.5), m.mAlum);
+    bridge.position.set(-0.24, 2.42, 0); bridge.castShadow = true; bridge.receiveShadow = true; sol.add(bridge);
+    sol.add(P.torus(0.28, 0.022, m.mCut, 1.87));
+
+    const solCut = new T.Group();
+    sol.add(solCut);
+    solCut.position.y = 0;
+    const solShell = P.sectorTube(0.36, 0.31, 1.26, 2.52, [m.mShell, m.mCut, m.mInner], 148);
+    solCut.add(solShell);
+    sol.add(P.cyl(0.36, 0.11, m.mAlum, 1.85));
+
+    // 铜线圈绕组（12 匝立体铜环 + 青绿骨架 + 通电青绿光环）+ 动铁针阀
+    const coil = new T.Group();
+    coil.add(P.cyl(0.15, 1.04, m.mTeal, 0));
+    for (let i = 0; i < 12; i++) coil.add(P.torus(0.22, 0.03, m.mCopper, -0.46 + i * 0.084));
+    coil.add(P.torus(0.31, 0.015, m.mTealGlow, -0.53));
+    coil.add(P.torus(0.31, 0.015, m.mTealGlow, 0.53));
+    coil.position.y = 2.54; sol.add(coil);
+    sol.add(P.cyl(0.1, 0.66, m.mChrome, 2.38));
+    const pinTip = new T.Mesh(new T.CylinderGeometry(0.06, 0.022, 0.28, 32), m.mChrome);
+    pinTip.position.y = 1.94; sol.add(pinTip);
+
+    // 电气插头（深灰注塑壳 + 青绿防水圈 + 金属端子）
+    const pbody = new T.Mesh(new T.BoxGeometry(0.42, 0.34, 0.38), m.mRubber);
+    pbody.position.y = 3.34; pbody.castShadow = true; sol.add(pbody);
+    const sealR = P.torus(0.18, 0.02, m.mTeal, 3.18); sol.add(sealR);
+    sol.add(P.cyl(0.026, 0.22, m.mAlum, 3.48, 16).translateX(0.08));
+    sol.add(P.cyl(0.026, 0.22, m.mAlum, 3.48, 16).translateX(-0.08));
+
+    orientCutToCamera(solCut, sol, cam);
+    scene.updateMatrixWorld(true);
+    return { scene, cam, unit, cutWrap, sol, coil };
+  }
+
+  function drawValveLoupe(g, cx, cy, R, modelAnchor) {
+    g.save();
+    // 外圈连接折线（避开模型右缘）
+    drawPolyLeader(g, [modelAnchor, { x: modelAnchor.x + 96, y: modelAnchor.y }, { x: modelAnchor.x + 96, y: cy }, { x: cx - R - 18, y: cy }], '#11b5a2');
+
+    g.shadowColor = 'rgba(22,40,65,0.15)'; g.shadowBlur = 34; g.shadowOffsetY = 12;
+    g.beginPath(); g.arc(cx, cy, R + 20, 0, Math.PI * 2); g.fillStyle = '#ffffff'; g.fill();
+    g.shadowColor = 'transparent';
+
+    g.save();
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+    g.fillStyle = '#f7fbfe'; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+    g.strokeStyle = '#e7eff7'; g.lineWidth = 1.2;
+    for (let i = -7; i <= 7; i++) {
+      g.beginPath(); g.moveTo(cx + i * 34, cy - R); g.lineTo(cx + i * 34, cy + R); g.stroke();
+      g.beginPath(); g.moveTo(cx - R, cy + i * 34); g.lineTo(cx + R, cy + i * 34); g.stroke();
+    }
+
+    // 油液通道（干净的 T 字形：竖直孔道 + 底部横排油道）
+    g.fillStyle = '#f5a438';
+    g.fillRect(cx - 30, cy - 190, 60, 275);
+    g.fillRect(cx - 150, cy + 32, 300, 56);
+
+    // 金属阀体剖面（左右两大块夹着窄孔，孔径清晰可见）
+    g.fillStyle = '#c5d2df'; g.strokeStyle = '#92a5b8'; g.lineWidth = 2;
+    rr(g, cx - 158, cy - 118, 128, 150, 10); g.fill(); g.stroke();
+    rr(g, cx + 30, cy - 118, 128, 150, 10); g.fill(); g.stroke();
+
+    // 针阀（青绿锥尖插在竖孔中央，两侧留出约 12–18px 窄缝）
+    const grad = g.createLinearGradient(cx - 24, 0, cx + 24, 0);
+    grad.addColorStop(0, '#0c9586'); grad.addColorStop(0.45, '#2ed2be'); grad.addColorStop(1, '#0b8578');
+    g.fillStyle = grad; g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(cx - 18, cy - 190); g.lineTo(cx + 18, cy - 190);
+    g.lineTo(cx + 18, cy - 76); g.lineTo(cx + 6, cy + 4);
+    g.quadraticCurveTo(cx, cy + 12, cx - 6, cy + 4);
+    g.lineTo(cx - 18, cy - 76); g.closePath();
+    g.fill(); g.stroke();
+
+    // 油流细流线 + 箭头（从两侧窄缝挤过针尖，转弯流进底部横油道）
+    const stream = (pts) => {
+      g.save();
+      g.strokeStyle = '#cf6308'; g.lineWidth = 3.2; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      g.bezierCurveTo(pts[1][0], pts[1][1], pts[2][0], pts[2][1], pts[3][0], pts[3][1]);
+      g.stroke();
+      const a = pts[2], b = pts[3];
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      g.fillStyle = '#cf6308';
+      g.beginPath(); g.moveTo(b[0], b[1]);
+      g.lineTo(b[0] - 12 * Math.cos(ang - 0.45), b[1] - 12 * Math.sin(ang - 0.45));
+      g.lineTo(b[0] - 12 * Math.cos(ang + 0.45), b[1] - 12 * Math.sin(ang + 0.45));
+      g.closePath(); g.fill(); g.restore();
+    };
+    stream([[cx - 23.5, cy - 150], [cx - 23.5, cy - 55], [cx - 21, cy + 8], [cx - 78, cy + 46]]);
+    stream([[cx + 23.5, cy - 150], [cx + 23.5, cy - 55], [cx + 21, cy + 8], [cx + 78, cy + 46]]);
+
+    // 针阀上下微调动势箭头（左侧干净位置）
+    g.strokeStyle = '#11b5a2'; g.lineWidth = 3.5; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx - 46, cy - 60); g.lineTo(cx - 46, cy - 118); g.stroke();
+    g.fillStyle = '#11b5a2';
+    g.beginPath(); g.moveTo(cx - 46, cy - 126); g.lineTo(cx - 55, cy - 110); g.lineTo(cx - 37, cy - 110); g.closePath(); g.fill();
+
+    // 放大镜内部标签（避开针阀与流线）
+    const pill = (x, y, txt, color, target) => {
+      g.font = '700 21px "Microsoft YaHei","微软雅黑",sans-serif';
+      const w = g.measureText(txt).width + 28;
+      if (target) {
+        g.strokeStyle = color; g.lineWidth = 2.2;
+        g.beginPath(); g.moveTo(target[0], target[1]); g.lineTo(x - (x > target[0] ? w / 2 - 4 : -w / 2 + 4), y); g.stroke();
+      }
+      rr(g, x - w / 2, y - 21, w, 36, 18); g.fillStyle = '#ffffff'; g.fill();
+      g.strokeStyle = color; g.lineWidth = 2; g.stroke();
+      g.fillStyle = color; g.textAlign = 'center'; g.fillText(txt, x, y + 3); g.textAlign = 'left';
+    };
+    pill(cx + 106, cy - 118, '针阀', '#0e9c8d', [cx + 15, cy - 56]);
+    pill(cx, cy + 160, '缝宽 → 油好走 → 变软', '#cf6308', null);
+    g.restore();
+
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.lineWidth = 3; g.strokeStyle = '#d0deeb'; g.stroke();
+    g.beginPath(); g.arc(cx, cy, R + 20, 0, Math.PI * 2); g.lineWidth = 2; g.strokeStyle = '#e3edf6'; g.stroke();
+    g.restore();
+  }
+
+  function renderCdc() {
+    const { scene, cam, unit, cutWrap, sol } = buildCdc();
+    renderer.render(scene, cam);
+    ctx.clearRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(renderer.domElement, 0, 0, W, H);
+
+    drawHeader(ctx, '精修样张 02 · CDC 减振器真壁厚半剖（纯代码建模）', '油腔、阀片与电磁针阀');
+
+    // 放大镜及外圈连接引线（从活塞右前缘接出，向右走，不穿左侧卡片区）
+    const pValve = proj(cam, unit, 0.22, 2.94, 0.44);
+    drawValveLoupe(ctx, 1510, 432, 222, pValve);
+
+    // 电磁阀铜线圈锚点（屏幕坐标）
+    sol.updateMatrixWorld(true);
+    const sv = sol.localToWorld(new T.Vector3(0.08, 2.62, 0.14)).project(cam);
+    const pSol = { x: (sv.x * 0.5 + 0.5) * W, y: (-sv.y * 0.5 + 0.5) * H };
+
+    // 剖切面左下外壁锚点：取屏幕 x 最小的一侧剖切立边中下部
+    const openRad = 136 * Math.PI / 180;
+    const cand = [openRad / 2, Math.PI * 2 - openRad / 2].map(a => proj(cam, cutWrap, 0.81 * Math.cos(a), 1.55, 0.81 * Math.sin(a)));
+    const pWall = cand[0].x < cand[1].x ? cand[0] : cand[1];
+
+    // 正交引线：上方卡走内线 trunkA，下方卡走外线 trunkB，数值上保证不交叉
+    const cardW = 326, cardH = 156;
+    const cA = { x: 66, y: Math.round(pSol.y - 132), w: cardW, h: cardH };
+    const cB = { x: 66, y: Math.round(Math.max(cA.y + cardH + 38, pWall.y - 62)), w: cardW, h: cardH };
+    const sAx = cA.x + cardW, sBx = cB.x + cardW;
+    const trunkB = Math.min(sBx + 36, pWall.x - 60);
+    const trunkA = Math.max(trunkB + 34, Math.min(sAx + 82, pSol.x - 44));
+    drawPolyLeader(ctx, [{ x: sAx, y: cA.y + 73 }, { x: trunkA, y: cA.y + 73 }, { x: trunkA, y: pSol.y }, pSol], '#11b5a2');
+    drawPolyLeader(ctx, [{ x: sBx, y: cB.y + 73 }, { x: trunkB, y: cB.y + 73 }, { x: trunkB, y: pWall.y }, pWall], '#52738f');
+
+    drawCard(ctx, cA.x, cA.y, cardW, cardH, '#11b5a2', '电磁阀（CDC 核心）', '通电推针阀', '电流变 → 针阀位置变');
+    drawCard(ctx, cB.x, cB.y, cardW, cardH, '#52738f', '真壁厚双层筒', '切开见金属厚度', '外筒储油，内筒干活');
+
+    // 右下图例卡（y ≤ 862，远离字幕带）
+    ctx.save();
+    rr(ctx, 1180, 736, 656, 106, 20);
+    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+    ctx.strokeStyle = '#dfe8f2'; ctx.lineWidth = 1.5; ctx.stroke();
+    const sw = (x, col, txt) => {
+      ctx.fillStyle = col; rr(ctx, x, 774, 28, 28, 7); ctx.fill();
+      ctx.font = '600 23px "Microsoft YaHei","微软雅黑",sans-serif'; ctx.fillStyle = '#26384b';
+      ctx.fillText(txt, x + 40, 796);
+    };
+    sw(1212, '#8a9bad', '剖切金属面');
+    sw(1432, '#f28c1c', '减振油腔');
+    sw(1628, '#11b5a2', '电磁驱动');
+    ctx.restore();
+
+    window.__sampleStats = {
+      unitBBox: screenBBox(cam, unit),
+      anchors: { pValve, pSol, pWall }, cards: { cA, cB }, trunks: { trunkA, trunkB }
+    };
+  }
+
+  window.renderSample = function (which) {
+    if (which === 'moto') renderMoto();
+    else if (which === 'cdc') renderCdc();
+    return window.__sampleStats;
+  };
+
+  try {
+    window.renderSample('moto');
+    window.__ready = true;
+  } catch (e) {
+    window.__sampleError = String(e && e.stack || e);
+    window.__ready = true;
+  }
+})();
+</script>
+</body>
+</html>

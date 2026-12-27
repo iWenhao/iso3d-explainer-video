@@ -31,17 +31,40 @@ function copyDir(src, dst) {
   }
 }
 copyDir(src, dst);
+
+/* 精修 PBR 零件与总成库（硬规则 29）：自动拷入工程根目录并在 index.html 与所有封面页预接 <script>
+ * 放在 three.min.js 之后、engine.js/rigs.js 之前；幂等（重复执行不重复插入标签，不覆盖已存在文件）。 */
+const partsSrcDir = path.resolve(__dirname, '../assets/parts');
+let partsCopied = 0, wiredHtml = 0;
+if (fs.existsSync(partsSrcDir)) {
+  for (const f of ['precision_parts.js', 'precision_assemblies.js']) {
+    const s = path.join(partsSrcDir, f), d = path.join(dst, f);
+    if (fs.existsSync(s) && !fs.existsSync(d)) { fs.copyFileSync(s, d); partsCopied++; }
+  }
+  const tags = '<script src="precision_parts.js"></script>\n<script src="precision_assemblies.js"></script>';
+  for (const name of ['index.html', 'cover_h.html', 'cover_v.html', 'cover_b.html', 'cover_w.html']) {
+    const p = path.join(dst, name);
+    if (!fs.existsSync(p)) continue;
+    let s = fs.readFileSync(p, 'utf8');
+    if (s.includes('src="precision_parts.js"')) continue;
+    if (!s.includes('<script src="three.min.js"></script>')) { console.warn('警告：' + name + ' 未找到 three.min.js 引用，请手动在 engine.js 前引入精修脚本'); continue; }
+    s = s.replace('<script src="three.min.js"></script>', '<script src="three.min.js"></script>\n' + tags);
+    fs.writeFileSync(p, s);
+    wiredHtml++;
+  }
+}
+
 const html = path.join(dst, 'index.html');
 if (fs.existsSync(html)) {
   const s = fs.readFileSync(html, 'utf8').replace(/<title>[\s\S]*?<\/title>/, '<title>' + title + '</title>');
   fs.writeFileSync(html, s);
 }
 
-console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已存在的 ${skipped} 个）` : ''));
+console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已存在的 ${skipped} 个）` : '') + `；精修库新增 ${partsCopied} 个文件、新接入 ${wiredHtml} 个 HTML（已预接 precision_parts/precision_assemblies）`);
 console.log([
   '下一步：',
   '  1. 写 script.js（口播稿，一条一句，含中英字幕）',
-  '  2. 先跑 Skill 的 lint_script.js / lint_tts.js 到 0 命中；cd 工程目录 && npm install && node make_audio.js --rate +16% --gap 0.14  → 生成配音与时间轴',
+  '  2. 先跑 Skill 的 lint_script.js / lint_tts.js 到 0 命中；默认用豆包原生 C 快版配音（scripts/doubao_tts_ingest.js 录入 → doubao_tts_assemble.js 拼装 timeline_data.js，非豆包环境才用 make_audio.js 兜底）',
   '  3. 写 shots.js（分镜，按句子挂镜头；第 1 段 chap 开篇、各段起点用 章N· + chap 对象名）与需要的 rigs.js 新资产',
   '  4. node dump_shots.js（含进度条分段机检）&& node sheet.js  → 抓帧并**打开图看**',
   '  5. 按新时间轴核对 audio/sfx.json 秒数，然后 node audio.js  → 配乐、音效、混音',
