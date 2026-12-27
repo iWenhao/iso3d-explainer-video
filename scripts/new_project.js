@@ -1,8 +1,8 @@
 'use strict';
 /* ============================================================
  * 从模板起一个新工程
- * 用法：node new_project.js --dir "D:/knowledge_video/第XX期" [--title "标题"]
- * 做的事：整份复制 assets/template 到目标目录（不覆盖已有文件），打印下一步。
+ * 用法：node new_project.js --dir "D:/knowledge_video/第XX期" [--title "标题"] [--ep 2 --topic "减振软硬篇"]
+ * 做的事：整份复制 assets/template 到目标目录（不覆盖已有文件），拷入并预接精修零件模块，传了 --ep 时写入 deliver_prefix.txt（如「第2期_减振软硬篇_」）供导出脚本自动带「第N期_」前缀，打印下一步。
  * ============================================================ */
 const fs = require('fs');
 const path = require('path');
@@ -12,6 +12,14 @@ const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i
 const dir = arg('dir');
 if (!dir) { console.error('要 --dir 目标目录'); process.exit(1); }
 const title = arg('title', '等距 3D 讲解视频');
+const ep = arg('ep', '');
+const topic = arg('topic', '');
+if (ep && /^\d+$/.test(String(ep))) {
+  const prefix = '第' + String(ep) + '期_' + (topic ? topic + '_' : '');
+  const pfPath = path.join(dir, 'deliver_prefix.txt');
+  fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(pfPath)) fs.writeFileSync(pfPath, prefix + '\n', 'utf8');
+}
 
 const src = path.resolve(__dirname, '../assets/template');
 const dst = path.resolve(dir);

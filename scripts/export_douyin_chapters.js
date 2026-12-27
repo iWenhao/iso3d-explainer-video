@@ -23,7 +23,18 @@
 const fs = require('fs');
 const path = require('path');
 
-const root = path.resolve(process.argv[2] || process.cwd());
+/* 输出文件名前缀（跨期防重名，硬规则 30）：优先取命令行 --prefix "<前缀>"，其次读工程根 deliver_prefix.txt（一行前缀文本，如「第2期_减振软硬篇_」）。
+ * 设置后输出 <前缀>抖音章节.md / .txt；未设置时保持默认 抖音章节.md / .txt。 */
+const cliArgs = process.argv.slice(2);
+const pIdx = cliArgs.indexOf('--prefix');
+const rootArg = pIdx >= 0 ? cliArgs[pIdx - 1] : cliArgs.find(a => !a.startsWith('--'));
+const root = path.resolve(rootArg || process.cwd());
+const prefixFile = path.join(root, 'deliver_prefix.txt');
+let prefix = '';
+if (pIdx >= 0 && cliArgs[pIdx + 1] != null) prefix = cliArgs[pIdx + 1].trim();
+else if (fs.existsSync(prefixFile)) prefix = fs.readFileSync(prefixFile, 'utf8').replace(/\r?\n.*$/s, '').trim();
+const outBase = prefix ? (prefix.endsWith('_') || prefix.endsWith('-') ? prefix + '抖音章节' : prefix + '_抖音章节') : '抖音章节';
+
 const tlPath = path.join(root, 'audio', 'timeline.json');
 if (!fs.existsSync(tlPath)) { console.error('找不到 ' + tlPath + '（请先跑 make_audio.js）'); process.exit(1); }
 const tl = JSON.parse(fs.readFileSync(tlPath, 'utf8'));
@@ -86,7 +97,7 @@ const txt = items.map(it => {
 }).join('\n\n') + '\n';
 md += '```\n';
 
-fs.writeFileSync(path.join(root, '抖音章节.md'), md, 'utf8');
-fs.writeFileSync(path.join(root, '抖音章节.txt'), txt, 'utf8');
-console.log('OK 已生成 抖音章节.md 与 抖音章节.txt（' + items.length + ' 章）');
+fs.writeFileSync(path.join(root, outBase + '.md'), md, 'utf8');
+fs.writeFileSync(path.join(root, outBase + '.txt'), txt, 'utf8');
+console.log('OK 已生成 ' + outBase + '.md 与 ' + outBase + '.txt（' + items.length + ' 章）');
 items.forEach((it, i) => console.log(String(i + 1).padStart(2) + '. ' + mmss(it.t0) + ' (' + it.t0.toFixed(2) + 's)  ' + it.title));

@@ -108,7 +108,7 @@ node "<skill>/scripts/audit_tts.js" .
 导出抖音「智能章节」后台对照表（时间点 + 语义标题 + 简介；在工程根目录写 `douyin_chapters.json`：`[{"line":1,"title":"引言","desc":"…"}]`，`line` 绑定句序号自动取实测 `t0`，重配后重跑即刷新时间）：
 
 ```bash
-node "<skill>/scripts/export_douyin_chapters.js" .   # → 抖音章节.md + 抖音章节.txt（不是字幕 SRT）
+node "<skill>/scripts/export_douyin_chapters.js" .   # → 抖音章节.md + 抖音章节.txt（不是字幕 SRT）；工程根有 deliver_prefix.txt（如「第2期_减振软硬篇_」）时输出带前缀的 <前缀>抖音章节.md/.txt（硬规则 30）
 ```
 
 如需 YouTube 中英外挂字幕（默认画面只烧纯中文单行字幕，**不自动生成 SRT 交付件**，按需手动导出）：
