@@ -59,11 +59,13 @@ npm install
 
 随后按阶段推进（括号内为该步主要产物）：
 
-1. **阶段一：写口播稿 `script.js` + 标题备选**，先过审稿和读音机检，**停下来等用户确认**：
+1. **阶段一：写内部口播草稿 `script.js` 过双机检 → 首交一份纯文本口播稿 `.txt` + 标题备选**，**停下来等用户确认**：
    ```bash
    node "<skill>/scripts/lint_script.js" script.js
    node "<skill>/scripts/lint_tts.js" script.js
+   node "<skill>/scripts/export_plain_script.js" script.js "D:/knowledge_video/审阅目录/第X期_纯文本口播稿.txt" --title "本期标题"
    ```
+   交给用户的 `.txt` 只含标题、【】分段名（不口播）和编号纯口播句（只取 `zh`），**不带 `say` 锁音字、英文 `en`、参数表或来源表**；3 条标题备选、口诀/母题/引言卡决策、结构指纹和 `en`/`say`/机检/来源等技术信息放对话正文或另存的配套审阅 md。用户改 txt 句号后同步草稿、重跑双机检再导出新 txt。
 2. **阶段二：跑配音实测句长，出分镜脚本（分镜表 + 进度条分段表）**，**等用户确认后才写 `shots.js` 代码**：
    ```bash
    node make_audio.js                 # 首次或改稿后合成；未传参时自动沿用上次 timeline.json 的语速等参数
