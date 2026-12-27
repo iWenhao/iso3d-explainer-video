@@ -1,0 +1,14 @@
+{
+  "profile_name": "doubao_C_fast15",
+  "voice_id": "doubao_C",
+  "label": "豆包客户端内置原生语音 C 人设（抖音科普男，25–30 岁清亮口语化博主）· 语速比参考快约 15%",
+  "reference_wav": "assets/voice/doubao_C_anchor.wav",
+  "reference_url": "https://aka.doubaocdn.com/s/VfA5QQ3Zic",
+  "reference_url_verified_on": "2026-12-27",
+  "default_tag": "fast",
+  "default_gap": 0.12,
+  "default_pad": 0.40,
+  "default_cache_dir": "audio/doubao_tts_lines",
+  "speed_instruction": "语速要比 @音频1 快约15%：节奏紧凑轻快、有短视频快节奏科普的推进感、句内停顿干脆利落，同时保证字音清晰不含糊、不吞字。",
+  "prompt_template": "参考 @音频1 里这位男声的音色、音高和音色质感（25到30岁年轻男性短视频科普博主，声音干脆清亮、口语化不端播音腔），用与 @音频1 完全一致的音色朗读，但**语速要比 @音频1 快约15%**：节奏紧凑轻快、有短视频快节奏科普的推进感、句内停顿干脆利落，同时保证字音清晰不含糊、不吞字。严格逐字朗读下面引号内的这一句话，一个字都不要增删或改写，不要念出任何说明或序号，不要背景音乐、不要音效，只要干净人声：「<say>」"
+}
