@@ -60,10 +60,10 @@ S.forEach((l, i) => {
     if (kongRisk(say) && !inSay.includes('空')) inSay.push('空');
   }
   const hasDigit = /\d/.test(say);
-  const gluedLetter = /[A-Za-z]{2,}/.test(say);
+  const gluedLetter = /[A-Z]{2,}/.test(say);
   const hasLetter = /[A-Za-z]/.test(say);
   if (hasDigit) errs.push(`第 ${i + 1} 句 say 含阿拉伯数字，请全部写成汉字读音：「${say}」`);
-  if (gluedLetter) errs.push(`第 ${i + 1} 句 say 有连写英文字母，请用空格拆开按字母念（如 GT3 → G T 三）：「${say}」`);
+  if (gluedLetter) errs.push(`第 ${i + 1} 句 say 有连写英文大写缩写，请用空格拆开按字母念（如 GT3 → G T 三；注意自然英文单词如 Frequency/Control 含小写字母，允许直接按英文词读、不要拆字母）：「${say}」`);
   // v2 实测新增：① 年份紧贴「款」→ 末字「二」在「款」前触发变调读成「两」（2022 读成 202 两）；年份后加半角空格可让年份合并为单一数字词。
   if (/[一二三四五六七八九十零]款/.test(say)) errs.push(`第 ${i + 1} 句 say 数字紧贴「款」易把「二」变调成「两」（实测 2022 被读成「202 两」），请在年份后加半角空格如「二零二二 款」：「${say}」`);
   // ② zh 的问号在 say 里被改成逗号 → 句末疑问词（哪）轻声弱化像被吞，且拖垮下一句开头字（它）。字幕疑问句 say 必须保留 ？。

@@ -255,7 +255,7 @@ node cover.js --name "选题名" --only w --gl 2   # YouTube 封面：16:9 中�
 - `scripts/new_project.js` — 从模板起新工程
 - `scripts/lint_script.js` — 口播稿「去 AI 味 + ELI5 + 开篇 5 秒准话」机检：禁用句 / 禁用词（含「全说透 / 买车不踩坑」收益预告腔）/ 问句开场第 2 句未短答 / 有 timeline 时准话实测超 4.2s 或短答超 3.6s，命中即退出码 1（`S[0].hookWaive` 可显式豁免并打印理由）
 - `scripts/export_plain_script.js` — **阶段一首交用纯文本口播稿导出器**：从 `script.js` 只取 `zh`，按原句序连续编号、按分段加【】标题，输出 UTF-8 无 BOM 的干净 `.txt`（自动排除 `say` 锁音字、`en` 与技术备注）；
-- `scripts/lint_tts.js` — TTS 读音机检：多音字未用 `say` 同音字锁音、`say` 含数字或连写英文字母即退出码 1；通过后打印锁音对照（有 timeline.json 时附秒数）
+- `scripts/lint_tts.js` — TTS 读音机检：多音字未用 `say` 同音字锁音、`say` 含数字或连写**英文大写缩写**（如 `FSD` 须写 `F S D`）即退出码 1；含小写的自然英文单词（如 `Frequency Selective Damping`）允许直接放进 `say` 按英文词读，不要拆成逐字母。通过后打印锁音对照（有 timeline.json 时附秒数）
 - `scripts/patch_air_unit.js` — 悬架 `rigs.js` 幂等升级补丁（从旧工程拷 `rigs.js` 后运行）：新轮胎、`showPump` 默认隐藏与气泵干燥罐/常显弯管、`bare` 纯零件贴地模式、`airPair` 孤儿影同步（末尾自动跑 `patch_pump_clean`）
 - `scripts/patch_pump_clean.js` — 气泵干净化幂等补丁：去落地底板/托板/安装架、气泵紧挨空气弹簧旁带自带橡胶脚垫、短管连下活塞，`airSupply` 纯零件化无托盘无架；`patch_susp_v2.js` 与 `patch_air_unit.js` 已自动调用
 - `scripts/check_occlusion.js` — 2D 遮挡 3D 模型像素级机检（字幕/白卡/标签盖住模型主体、连片遮挡超阈值、字幕带压模型即退出码 1，附每处最差时刻 `worstT` 供 `grab.js` 抓帧；报告写 `_chk/occlusion_report.json`）

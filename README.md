@@ -115,7 +115,7 @@ node "<skill>/scripts/export_srt.js" --only zh  # 只导出中文字幕
 | 脚本 | 作用 | 退出码 |
 |---|---|---|
 | `scripts/lint_script.js [script.js]` | 拦截 AI 味套话、装嫩腔、「看到最后/别划走」式留人预告、机械排比；提示循环定义/术语扎堆 | 0 过 / 1 违规 / 2 文件错 |
-| `scripts/lint_tts.js [script.js]` | 多音字 `say` 同音锁字、禁阿拉伯数字与连写英文缩写；年份后空格防「二→两」变调、问号不许改逗号防吞尾字、`拆，减振` 防误并词 | 0 / 1 / 2 |
+| `scripts/lint_tts.js [script.js]` | 多音字 `say` 同音锁字、禁阿拉伯数字与连写英文大写缩写（含小写的自然英文单词允许按词读，不拆字母）；年份后空格防「二→两」变调、问号不许改逗号防吞尾字、`拆，减振` 防误并词 | 0 / 1 / 2 |
 | `scripts/audit_tts.js <工程目录>` | 声学级全稿体检：开启 TTS WordBoundary + 20ms 滑窗 RMS，抓「无标点词内缝隙 >0.12s」和「实词能量低于邻字 28% 疑似吞字」（自动排除轻声助词），报告写 `_chk/tts_precise_audit.json` | 0 / 1 / 2 |
 | `scripts/check_occlusion.js [dir]` | 差分法取 3D 模型像素掩码 × 离屏 2D 不透明像素，统计总遮挡率、字幕带遮挡、连片遮挡格与质心窗口遮挡；`card:true`、无 rig 或显式 `allowOverlayOnModel:true` 豁免 | 0 / 1 / 2 |
 | `scripts/new_project.js --dir <dir>` | 从 `assets/template` 幂等复制新工程并改写页面标题 | 0 / 1 |
