@@ -10,15 +10,16 @@
 
 - **纯代码 3D 动画**：three.js 模型 + 2D Canvas 叠加卡片 / 曲线 / 箭头 / 思维导图，逐帧可控、可复用、可机检。
 - **按真实配音排时间轴**：默认用豆包客户端内置原生语音（`audio_to_audio_plus` + C 小样锚点、语速比参考快约 15%）逐句生成并拼正式音轨（非豆包环境兜底 `make_audio.js` Edge TTS），按实测句长排时间轴，镜头按句序号 `line` + 句内偏移 `lead` 动态绑定，插句或改稿重配后全片镜头自动对时不错位。
-- **ELI5 科普方法论**：先现象 / 生活类比再报术语、禁循环定义、因果链不跳步、不哄小孩腔；三阶段确认门（口播稿+标题 → 分镜表 → 做视频）防止一口气跑偏。
+- **ELI5 科普方法论 + 三道独立审查前置门（硬规则 32）**：先现象 / 生活类比再报术语、禁循环定义、因果链不跳步、不哄小孩腔；保留三阶段用户确认门（口播稿+标题 → 分镜表 → 做视频），但**每道门交给用户看之前，先派独立上下文的审查 Agent 把关并打回修改复审清零**（文案审逻辑与数据联网核查 → 分镜审指代/连线/溢出预检 → 成片全镜抽帧审精致度/穿模/遮挡）。
 - **防同质化结构库**：骨架、开篇三拍、视觉母题逐期轮换（片尾按核心结论/总结图自然收束）；第 1 镜默认 2–3 秒强动作英雄镜头直接开场。
 - **多层机检闭环**：
   - 口播稿去 AI 味与禁用句式检查（含严禁「看到最后 / 别划走」式留人预告）；
-  - TTS 多音字锁音与读音机检 + **全稿声学级体检**（WordBoundary + PCM 能量抓吞字和词内硬切停顿）；
+  - TTS 多音字锁音与读音机检 `lint_tts.js`（全稿声学级体检 `audit_tts.js` **仅限 Edge TTS 兜底配音**，默认豆包原生配音禁跑）；
   - 字幕超宽 / 进度条截断机检；
   - **像素级 2D 遮挡 3D 模型机检**；
-  - 抓帧联系表与正片实帧人工复核、成片抽帧核验。
-- **内置资产补丁与车模库**：参数化曲面放样车模（理想 L9 家用大 SUV、帕拉梅拉快背轿车、通用 SUV）、悬架模型升级补丁与幂等修复脚本。
+  - 抓帧联系表与正片实帧逐张看图复核，以及硬规则 32 的独立 Agent 审查闭环。
+- **PBR 精修零件库与精修分件车模库（硬规则 29 / 33）**：机械总成按已验收 PBR 标准（真壁厚三材质半剖、真孔活塞+叠片阀、变螺距弹簧）复用 `assets/parts/` 正本；主角车型车模按**钣金分件法**建模（独立弧面玻璃、内凹格栅灯腔、齐轮眉精车轮毂，禁用旧「整张放样皮+贴片玻璃灯」粗壳），正本统一存 `assets/cars/`，新工程自动拷入；新车型先出三视角样张由**独立车模审查 Agent 对照实车图审「像不像、够不够精」**，再交用户终验入库。
+- **默认背景音乐固定为赛博低音 Phonk（硬规则 31）**：BPM 100 D 小调 808 滑音低音 + 牛铃 + trap 鼓组，人声 ducking 避让，换曲风需先用 `--preview` 出带真实人声小样试听。
 
 ---
 
@@ -40,8 +41,11 @@
 
 把整个仓库目录放到对应 Agent 的用户级 skills 目录下：
 
+- **通用个人技能目录（Qoder 等会读取）**：`C:\Users\<你>\.agents\skills\iso3d-explainer-video\`
 - **WorkBuddy**：`C:\Users\<你>\.workbuddy\skills\iso3d-explainer-video\`
-- **Claude Code / 其他**：对应 skills 目录（如 `~/.claude/skills/iso3d-explainer-video/`）
+- **Trae CN**：`C:\Users\<你>\.trae-cn\skills\iso3d-explainer-video\`
+- **千问办公（QwenWorkCN）**：新版身份隔离个人目录 `C:\Users\<你>\.qwenworkcn\v2\1\identities\<身份ID>\skills\iso3d-explainer-video\`（顶层 `.qwenworkcn\skills` 只是设备内置技能目录，放个人技能加载不出来）
+- **豆包 / Claude Code / 其他**：豆包读取其技能扫描目录或通用目录；Claude Code 为 `~/.claude/skills/iso3d-explainer-video/`。跨工具同步时拷完整目录（含 `assets/`、`references/`、`scripts/`），不要只拷 `SKILL.md`。
 
 确保 `SKILL.md` 位于该目录根部。之后在对话里直接说「按等距 3D 白模风格做一期 XX 科普视频」即可触发；Agent 会先加载 `SKILL.md` 并按其中的三阶段确认门推进。
 
@@ -59,14 +63,14 @@ npm install
 
 随后按阶段推进（括号内为该步主要产物）：
 
-1. **阶段一：写内部口播草稿 `script.js` 过双机检 → 首交一份纯文本口播稿 `.txt` + 标题备选**，**停下来等用户确认**：
+1. **阶段一：写内部口播草稿 `script.js` 过双机检 → 派独立文案审查 Agent 审通顺/突兀句/联网核数据/片尾并改到 P0/P1 清零（硬规则 32）→ 首交一份纯文本口播稿 `.txt` + 标题备选**，**停下来等用户确认**：
    ```bash
    node "<skill>/scripts/lint_script.js" script.js
    node "<skill>/scripts/lint_tts.js" script.js
    node "<skill>/scripts/export_plain_script.js" script.js "D:/knowledge_video/审阅目录/第X期_纯文本口播稿.txt" --title "本期标题"
    ```
    交给用户的 `.txt` 只含标题、【】分段名（不口播）和编号纯口播句（只取 `zh`），**不带 `say` 锁音字、英文 `en`、参数表或来源表**；3 条标题备选、口诀/母题/引言卡决策、结构指纹和 `en`/`say`/机检/来源等技术信息放对话正文或另存的配套审阅 md。用户改 txt 句号后同步草稿、重跑双机检再导出新 txt。
-2. **阶段二：跑配音实测句长，出分镜脚本（分镜表 + 进度条分段表）**，**等用户确认后才写 `shots.js` 代码**：
+2. **阶段二：跑配音实测句长，出分镜脚本（分镜表 + 进度条分段表）→ 派独立分镜审查 Agent 审过并改到 P0/P1 清零**，**等用户确认后才写 `shots.js` 代码**：
 
    默认豆包原生语音（豆包会话内先按 `SKILL.md` §4A 调 `audio_to_audio_plus` 生成并把 URL 存成 map JSON，然后入库拼装）：
 
@@ -82,7 +86,7 @@ npm install
    # 如需显式指定本片语速与句间停顿：
    # node make_audio.js --rate "+16%" --gap 0.14
    ```
-3. **阶段三：写 `shots.js` → 机检 → 抓帧看图 → 混音 → 试渲 → 全片渲染 → 封面**：
+3. **阶段三：写 `shots.js`（含独立分镜 Agent 代码映射复核）→ 主角新车模先出三联样张过独立车模审查 Agent + 用户终验（硬规则 33）→ 机检/遮挡机检 → 混音 → 试渲 → 全片渲染 → 派关卡 3 画面审查 Agent 看全镜 MP4 抽帧、打回改到清零 → 封面 → 交付用户**：
    ```bash
    node "<skill>/scripts/lint_tts.js" script.js
    node dump_shots.js                                   # 导出 shots.json + 字幕宽度/进度条排版机检
@@ -92,7 +96,7 @@ npm install
    node audio.js                                        # 默认赛博低音 Phonk（硬规则31）生成 bgm.wav 并混出 audio/mix.wav
    # node audio.js --preview 67.2 20 prev.mp3           # 换配乐时只出指定秒数带人声试听 MP3，不动正片 mix.wav
    node render.js --seconds 3 --out _chk/test.mp4       # 先试渲 3 秒验证 WebGL 管线
-   node render.js --workers 4 --out 成片.mp4            # 正式全片渲染（多进程分段 + 拼接 + 混入 mix.wav）
+   node render.js --gl 2 --workers 2 --out 成片.mp4     # 正式全片渲染（硬规则 5 开 2× 超采样；--workers 按核显/独显性能调）
    node cover.js --name 我的选题                        # 出抖音封面_横版4x3.jpg 与 封面_竖版3x4.jpg
    node cover.js --name 我的选题 --only b --gl 2         # 哔哩哔哩封面：16:9 纯中文（封面_B站16x9.jpg）
    node cover.js --name 我的选题 --only w --gl 2         # YouTube 封面：16:9 中英双语同屏（封面_YouTube16x9.jpg）
@@ -129,8 +133,8 @@ node "<skill>/scripts/export_srt.js" --only zh  # 只导出中文字幕
 | `scripts/lint_tts.js [script.js]` | 多音字 `say` 同音锁字、禁阿拉伯数字与连写英文大写缩写（含小写的自然英文单词允许按词读，不拆字母）；年份后空格防「二→两」变调、问号不许改逗号防吞尾字、`拆，减振` 防误并词 | 0 / 1 / 2 |
 | `scripts/audit_tts.js <工程目录>` | 声学级全稿体检：开启 TTS WordBoundary + 20ms 滑窗 RMS，抓「无标点词内缝隙 >0.12s」和「实词能量低于邻字 28% 疑似吞字」（自动排除轻声助词），报告写 `_chk/tts_precise_audit.json` | 0 / 1 / 2 |
 | `scripts/check_occlusion.js [dir]` | 差分法取 3D 模型像素掩码 × 离屏 2D 不透明像素，统计总遮挡率、字幕带遮挡、连片遮挡格与质心窗口遮挡；`card:true`、无 rig 或显式 `allowOverlayOnModel:true` 豁免 | 0 / 1 / 2 |
-| `scripts/new_project.js --dir <dir>` | 从 `assets/template` 幂等复制新工程并改写页面标题，自动拷入 `assets/parts/` 精修模块并预接各 HTML `<script>` | 0 / 1 |
-| `scripts/patch_susp_v2.js <工程目录或rigs.js>` | 悬架与车型模型 v2 补丁：注入曲面放样车模与 `carsRow` 多车组件、去轮下黄垫块、去气囊顶部大平板与跨件连板（末尾自动调用 `patch_pump_clean`） | 幂等 |
+| `scripts/new_project.js --dir <dir> [--ep N --topic 短名]` | 从 `assets/template` 幂等复制新工程并改写页面标题，自动拷入 `assets/parts/` 精修机械模块并在 `assets/cars/` 有 `.js` 时一并自动拷入预接所有 HTML；传 `--ep/--topic` 自动写 `deliver_prefix.txt`（硬规则 30） | 0 / 1 |
+| `scripts/patch_susp_v2.js <工程目录或rigs.js>` | 旧悬架 v2 补丁（去轮下黄垫块、去气囊顶大平板与跨件连板，末尾调 `patch_pump_clean`）。**注意：其注入的旧曲面放样车模自硬规则 33 起已禁用于主角点名车，仅留历史工程兼容** | 幂等 |
 | `scripts/patch_air_unit.js <工程目录或rigs.js>` | 轮胎升级圆润样条胎体 + `showPump` 气泵显隐控制 + `bare` 纯零件模式（末尾自动调用 `patch_pump_clean`） | 幂等 |
 | `scripts/patch_pump_clean.js <工程目录或rigs.js>` | **气泵四禁**：不落地、下面无任何托板/底板、周围无任何支架/门架、不摆在车轮旁——固定在气囊右前侧带自带橡胶减振脚垫，短管连下活塞 | 幂等 |
 
@@ -142,22 +146,35 @@ node "<skill>/scripts/export_srt.js" --only zh  # 只导出中文字幕
 
 ```text
 iso3d-explainer-video/
-├── SKILL.md                       # Skill 主入口（硬规则 27 条、三阶段流程、命令速查）
+├── SKILL.md                       # Skill 主入口（硬规则 1–33、三阶段确认+三道独立审查前置流程、命令速查）
 ├── README.md                      # 本说明文档
 ├── references/                    # 深入参考文档（写稿/搭镜头前按需阅读）
 │   ├── hook-and-retention.md      # 留存逻辑、开篇钩子、ELI5 讲法、口诀决策
-│   ├── structure-variety.md       # 骨架 / 开篇 / 结尾 / 母题轮换库，防期期套同一模具
+│   ├── structure-variety.md       # 骨架 / 开篇 / 片尾自然收束（不硬凑轮换）/ 视觉母题，防期期套同一模具
+│   ├── qa-gates.md                # 三道独立审查 Agent（含车模前置专检）执行规范与 P0/P1 检查清单（硬规则 32/33 正本）
 │   ├── style.md                   # 视觉风格、配色、材质、版式规范
 │   ├── api.md                     # three.js / Canvas 辅助函数与 rig 接口参考
 │   ├── rigs.md                    # 内置 3D 模型库说明
+│   ├── youtube-export.md          # B站/YouTube 封面与 9 语种外挂字幕规范
 │   └── pitfalls.md                # 历次返修踩坑复盘（车模放样、TTS、硬切、气泵四禁等）
 ├── scripts/                       # 建工程、静态机检、声学体检、遮挡机检、字幕导出、模型补丁
 └── assets/
     ├── template/                  # 新工程模板（含 engine.js、shots.js、rigs.js 等，无外部字体包）
     ├── parts/                     # PBR 精修零件库与已验收机械总成包（摩托后减/CDC 半剖，硬规则 29 默认精修标准）
+    ├── cars/                      # 精修分件车模正本库（硬规则 33；用户验收后入库，new_project.js 自动拷入，严禁放样贴片粗壳）
     ├── voice/                     # 默认豆包原生配音 C 小样音色锚点与配置
     └── patches/                   # 幂等补丁用的模型代码块（车模、多车队列、2D 类比图标等）
 ```
+
+---
+
+## 精修与质检五条硬规则速查（硬规则 29–33，跨期长期生效）
+
+1. **硬规则 29 · 机械 PBR 精修**：减振器/弹簧/活塞/电磁阀按 `assets/parts/` 已验收样张标准做，禁堆方块细圆柱；不套 `platform()` 拆散总成、不叠灯、浅色底统一。
+2. **硬规则 30 · 交付文件带前缀**：审阅稿/样张/抖音章节等通用名文件统一加「第N期_短名_」前缀（构建脚本读取的 `script.js`/`shots.js`/`timeline.json` 固定名不动）。
+3. **硬规则 31 · 默认配乐赛博低音 Phonk**：模板 `audio.js` 已内置编曲与口播避让；换曲风必须先出「同一段人声 × 候选曲风」小样给用户试听选定。
+4. **硬规则 32 · 三道独立审查 Agent**：文案审查、分镜审查、成片全镜抽帧画面审查均派独立上下文 Agent 做，只写报告不改工程；P0/P1 打回主 Agent 修改后找原审查 Agent 复审清零才交用户（每关最多 3 轮，未决争议如实报用户）。
+5. **硬规则 33 · 车模分件建模 + 正本库 + 独立车模审查**：禁用「整张截面放样皮 + 表面贴片玻璃灯」粗车壳；新车型先出三视角样张与实车对比图，派**车模专项审查 Agent**（画面审查的前置专检，不与成片审查重复——经车模专检与用户终验后车模即**冻结**，成片审查只查总装遮挡/裁切/挂错壳不再翻案造型）审到 P0/P1 清零再交用户终验，通过后入库 `assets/cars/` 供以后所有期自动复用。细则见 `references/qa-gates.md`。
 
 ---
 
@@ -175,4 +192,4 @@ iso3d-explainer-video/
 ## 许可说明
 
 - 本仓库只包含代码与文档，**不分发任何第三方字体文件**；渲染使用操作系统自带字体（微软雅黑、宋体、楷体，或 Linux 下 Noto Sans/Serif CJK 回退字体）。
-- 配音使用微软 Edge 在线语音服务（`zh-CN-YunyangNeural` 等），公开发布成片时请自行确认平台对合成语音的标识要求。
+- 配音默认使用豆包客户端内置原生语音（C 人设抖音科普男 + 固定音色锚点），微软 Edge 在线语音（`msedge-tts`）仅作非豆包环境兜底；公开发布成片时请按平台规则完成 AI 合成内容标识。
