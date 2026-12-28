@@ -40,56 +40,48 @@ function copyDir(src, dst) {
 }
 copyDir(src, dst);
 
-/* 精修 PBR 零件与总成库（硬规则 29）：自动拷入工程根目录并在 index.html 与所有封面页预接 <script>
- * 放在 three.min.js 之后、engine.js/rigs.js 之前；幂等（重复执行不重复插入标签，不覆盖已存在文件）。 */
+/* 精修正本库自动注入（硬规则 29 机械零件 assets/parts/ + 硬规则 33 车模与精修模型 assets/cars/）：
+ * 自动拷入目录下全部 .js（不覆盖已有文件），按依赖顺序（基础零件 → 其他 → 总成模型）在所有 HTML 的
+ * engine.js 之前幂等预接 <script> 标签（不会把 precision_assemblies.js 排到 precision_parts.js 前面）。 */
+function libPriority(f) {
+  if (f === 'precision_parts.js' || f === 'car_parts.js') return 0;
+  if (f === 'precision_assemblies.js' || f === 'car_models.js') return 80;
+  return 50;
+}
+function listLibJs(dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter(f => f.endsWith('.js')).sort((a, b) => (libPriority(a) - libPriority(b)) || a.localeCompare(b));
+}
 const partsSrcDir = path.resolve(__dirname, '../assets/parts');
-let partsCopied = 0, wiredHtml = 0;
-if (fs.existsSync(partsSrcDir)) {
-  for (const f of ['precision_parts.js', 'precision_assemblies.js']) {
-    const s = path.join(partsSrcDir, f), d = path.join(dst, f);
-    if (fs.existsSync(s) && !fs.existsSync(d)) { fs.copyFileSync(s, d); partsCopied++; }
-  }
-  const tags = '<script src="precision_parts.js"></script>\n<script src="precision_assemblies.js"></script>';
+const carsSrcDir = path.resolve(__dirname, '../assets/cars');
+const partJs = listLibJs(partsSrcDir), carJs = listLibJs(carsSrcDir);
+let partsCopied = 0, carsCopied = 0, wiredHtml = 0;
+for (const f of partJs) {
+  const s = path.join(partsSrcDir, f), d = path.join(dst, f);
+  if (!fs.existsSync(d)) { fs.copyFileSync(s, d); partsCopied++; }
+}
+for (const f of carJs) {
+  const s = path.join(carsSrcDir, f), d = path.join(dst, f);
+  if (!fs.existsSync(d)) { fs.copyFileSync(s, d); carsCopied++; }
+}
+const allLibJs = Array.from(new Set([...partJs, ...carJs])).sort((a, b) => (libPriority(a) - libPriority(b)) || a.localeCompare(b));
+if (allLibJs.length) {
   for (const name of ['index.html', 'cover_h.html', 'cover_v.html', 'cover_b.html', 'cover_w.html']) {
     const p = path.join(dst, name);
     if (!fs.existsSync(p)) continue;
     let s = fs.readFileSync(p, 'utf8');
-    if (s.includes('src="precision_parts.js"')) continue;
-    if (!s.includes('<script src="three.min.js"></script>')) { console.warn('警告：' + name + ' 未找到 three.min.js 引用，请手动在 engine.js 前引入精修脚本'); continue; }
-    s = s.replace('<script src="three.min.js"></script>', '<script src="three.min.js"></script>\n' + tags);
+    const missing = allLibJs.filter(f => !s.includes(`src="${f}"`));
+    if (!missing.length) continue;
+    const tags = missing.map(f => `<script src="${f}"></script>`).join('\n') + '\n';
+    const engMatch = s.match(/<script[^>]+src=["']engine\.js["'][^>]*>/);
+    if (engMatch) s = s.replace(engMatch[0], tags + engMatch[0]);
+    else if (s.includes('<script src="three.min.js"></script>')) s = s.replace('<script src="three.min.js"></script>', '<script src="three.min.js"></script>\n' + tags);
+    else { console.warn('警告：' + name + ' 未找到 engine.js/three.min.js 引用，请手动引入精修库脚本'); continue; }
     fs.writeFileSync(p, s);
     wiredHtml++;
   }
 }
-
-/* 精修分件车模正本库（硬规则 33）：若 assets/cars/ 下有已验收的 .js 模块（如 car_parts.js / car_models.js），
- * 自动全部拷入工程根目录并在 three.min.js 之后、engine.js/rigs.js 之前幂等预接 <script>；目录为空或无 .js 时跳过。 */
-const carsSrcDir = path.resolve(__dirname, '../assets/cars');
-let carsCopied = 0, carsWiredHtml = 0;
-if (fs.existsSync(carsSrcDir)) {
-  const jsFiles = fs.readdirSync(carsSrcDir).filter(f => f.endsWith('.js')).sort();
-  if (jsFiles.length) {
-    for (const f of jsFiles) {
-      const s = path.join(carsSrcDir, f), d = path.join(dst, f);
-      if (!fs.existsSync(d)) { fs.copyFileSync(s, d); carsCopied++; }
-    }
-    const tags = jsFiles.map(f => `<script src="${f}"></script>`).join('\n');
-    for (const name of ['index.html', 'cover_h.html', 'cover_v.html', 'cover_b.html', 'cover_w.html']) {
-      const p = path.join(dst, name);
-      if (!fs.existsSync(p)) continue;
-      let s = fs.readFileSync(p, 'utf8');
-      if (jsFiles.every(f => s.includes(`src="${f}"`))) continue;
-      const anchor = '<script src="three.min.js"></script>';
-      if (!s.includes(anchor)) { console.warn('警告：' + name + ' 未找到 three.min.js 引用，请手动引入精修车模库脚本'); continue; }
-      // 若已插入机械精修件标签，放在机械精修件标签之后，仍保证在 engine.js/rigs.js 之前
-      const partsBlock = '<script src="precision_parts.js"></script>\n<script src="precision_assemblies.js"></script>';
-      if (s.includes(partsBlock)) s = s.replace(partsBlock, partsBlock + '\n' + tags);
-      else s = s.replace(anchor, anchor + '\n' + tags);
-      fs.writeFileSync(p, s);
-      carsWiredHtml++;
-    }
-  }
-}
+const carsWiredHtml = wiredHtml;
 
 const html = path.join(dst, 'index.html');
 if (fs.existsSync(html)) {
@@ -97,7 +89,7 @@ if (fs.existsSync(html)) {
   fs.writeFileSync(html, s);
 }
 
-console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已存在的 ${skipped} 个）` : '') + `；精修库新增 ${partsCopied} 个文件、新接入 ${wiredHtml} 个 HTML（已预接 precision_parts/precision_assemblies）` + (carsCopied || carsWiredHtml ? `；车模正本库新增 ${carsCopied} 个文件、新接入 ${carsWiredHtml} 个 HTML` : ''));
+console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已存在的 ${skipped} 个）` : '') + `；精修机械库新增 ${partsCopied} 个文件、精修车模/模型库新增 ${carsCopied} 个文件，共 ${wiredHtml} 个 HTML 已预接全部正本库 <script>`);
 console.log([
   '下一步：',
   '  1. 写 script.js（口播稿，一条一句，含中英字幕）',
