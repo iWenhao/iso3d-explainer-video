@@ -62,13 +62,42 @@ if (fs.existsSync(partsSrcDir)) {
   }
 }
 
+/* 精修分件车模正本库（硬规则 33）：若 assets/cars/ 下有已验收的 .js 模块（如 car_parts.js / car_models.js），
+ * 自动全部拷入工程根目录并在 three.min.js 之后、engine.js/rigs.js 之前幂等预接 <script>；目录为空或无 .js 时跳过。 */
+const carsSrcDir = path.resolve(__dirname, '../assets/cars');
+let carsCopied = 0, carsWiredHtml = 0;
+if (fs.existsSync(carsSrcDir)) {
+  const jsFiles = fs.readdirSync(carsSrcDir).filter(f => f.endsWith('.js')).sort();
+  if (jsFiles.length) {
+    for (const f of jsFiles) {
+      const s = path.join(carsSrcDir, f), d = path.join(dst, f);
+      if (!fs.existsSync(d)) { fs.copyFileSync(s, d); carsCopied++; }
+    }
+    const tags = jsFiles.map(f => `<script src="${f}"></script>`).join('\n');
+    for (const name of ['index.html', 'cover_h.html', 'cover_v.html', 'cover_b.html', 'cover_w.html']) {
+      const p = path.join(dst, name);
+      if (!fs.existsSync(p)) continue;
+      let s = fs.readFileSync(p, 'utf8');
+      if (jsFiles.every(f => s.includes(`src="${f}"`))) continue;
+      const anchor = '<script src="three.min.js"></script>';
+      if (!s.includes(anchor)) { console.warn('警告：' + name + ' 未找到 three.min.js 引用，请手动引入精修车模库脚本'); continue; }
+      // 若已插入机械精修件标签，放在机械精修件标签之后，仍保证在 engine.js/rigs.js 之前
+      const partsBlock = '<script src="precision_parts.js"></script>\n<script src="precision_assemblies.js"></script>';
+      if (s.includes(partsBlock)) s = s.replace(partsBlock, partsBlock + '\n' + tags);
+      else s = s.replace(anchor, anchor + '\n' + tags);
+      fs.writeFileSync(p, s);
+      carsWiredHtml++;
+    }
+  }
+}
+
 const html = path.join(dst, 'index.html');
 if (fs.existsSync(html)) {
   const s = fs.readFileSync(html, 'utf8').replace(/<title>[\s\S]*?<\/title>/, '<title>' + title + '</title>');
   fs.writeFileSync(html, s);
 }
 
-console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已存在的 ${skipped} 个）` : '') + `；精修库新增 ${partsCopied} 个文件、新接入 ${wiredHtml} 个 HTML（已预接 precision_parts/precision_assemblies）`);
+console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已存在的 ${skipped} 个）` : '') + `；精修库新增 ${partsCopied} 个文件、新接入 ${wiredHtml} 个 HTML（已预接 precision_parts/precision_assemblies）` + (carsCopied || carsWiredHtml ? `；车模正本库新增 ${carsCopied} 个文件、新接入 ${carsWiredHtml} 个 HTML` : ''));
 console.log([
   '下一步：',
   '  1. 写 script.js（口播稿，一条一句，含中英字幕）',
