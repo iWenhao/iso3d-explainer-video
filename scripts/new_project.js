@@ -31,6 +31,7 @@ let copied = 0, skipped = 0;
 function copyDir(src, dst) {
   fs.mkdirSync(dst, { recursive: true });
   for (const f of fs.readdirSync(src)) {
+    if (f.endsWith('.bak') || f.includes('.bak_')) continue; // 防呆：任何临时备份文件都不拷进新工程
     const s = path.join(src, f), d = path.join(dst, f);
     if (fs.statSync(s).isDirectory()) { copyDir(s, d); continue; }
     if (fs.existsSync(d)) { skipped++; continue; }
@@ -91,12 +92,12 @@ if (fs.existsSync(html)) {
 
 console.log(`已复制 ${copied} 个文件到 ${dst}` + (skipped ? `（跳过已存在的 ${skipped} 个）` : '') + `；精修机械库新增 ${partsCopied} 个文件、精修车模/模型库新增 ${carsCopied} 个文件，共 ${wiredHtml} 个 HTML 已预接全部正本库 <script>`);
 console.log([
-  '下一步：',
-  '  1. 写 script.js（口播稿，一条一句，含中英字幕）',
-  '  2. 先跑 Skill 的 lint_script.js / lint_tts.js 到 0 命中；默认用豆包原生 C 快版配音（scripts/doubao_tts_ingest.js 录入 → doubao_tts_assemble.js 拼装 timeline_data.js，非豆包环境才用 make_audio.js 兜底）',
-  '  3. 写 shots.js（分镜，按句子挂镜头；第 1 段 chap 开篇、各段起点用 章N· + chap 对象名）与需要的 rigs.js 新资产',
-  '  4. node dump_shots.js（含进度条分段机检）&& node sheet.js  → 抓帧并**打开图看**',
-  '  5. 按新时间轴核对 audio/sfx.json 秒数，然后 node audio.js  → 配乐、音效、混音',
-  '  6. node render.js --workers 4 --gl 2 --out "成片.mp4"（后台跑）',
-  '  7. node cover.js --gl 2   → 封面',
+  '下一步（三阶段确认门 + 前置独立审查，详见 SKILL.md 与 references/qa-gates.md）：',
+  '  1. 写内部 script.js 草稿（zh 上屏中文、en 底稿、say 按需锁音），跑 lint_script.js / lint_tts.js 到 exit 0，再派「文案审查 Agent」审到 P0/P1=0',
+  '  2. 用 Skill 的 export_plain_script.js 导出纯文本口播稿 txt（只含标题/分段/编号 zh 句）+ 标题备选交用户确认（确认前不正式配音）',
+  '  3. 用户确认文案后正式配音：默认豆包原生 C 快版（doubao_tts_ingest.js 录入 → doubao_tts_assemble.js 拼装；非豆包宿主 make_audio.js 兜底）→ 跑 audit_doubao_voice.js 并派「配音审查 Agent」专检定音',
+  '  4. 按实测 timeline.json 写分镜表+进度条分段+抖音章节，过分镜审查 2A 后交用户确认分镜（确认前不写 shots.js）',
+  '  5. 新建/大改模型先过「3D 模型独立审查 Agent」（核心大件加用户终验）→ 写 shots.js（第 1 段 chap 开篇、后续段起点 章N· + chap）→ node dump_shots.js && check_occlusion.js 到 exit 0 → 2B 代码复核',
+  '  6. node audio.js（默认 Phonk，sfx.json 保持 []）→ node render.js --gl 2 --out "成片.mp4"（后台）→ 派「成片画面审查 Agent」全镜抽帧审到清零',
+  '  7. node cover.js --gl 2 → 打开封面 JPG 看图 → 交用户验收',
 ].join('\n'));

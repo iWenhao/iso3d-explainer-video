@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// 【已废弃归档 · 严禁用于新项目】2026-12-28 硬规则 33 已废止本脚本注入的单截面放样贴片车壳。
+// 本文件仅作历史代码留档于 legacy/，禁止在新工程中执行。
 /**
  * 悬架与车型模型 v2 补丁（幂等）：
  *  1. 车型车模升级（通用模板 rigs.js 与悬架工程 rigs.js 都生效）：
@@ -19,7 +21,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const SKILL_DIR = path.resolve(__dirname, '..');
-const PATCH_DIR = path.join(SKILL_DIR, 'assets', 'patches');
+const PATCH_DIR = path.join(SKILL_DIR, 'legacy', 'patches');
 const CAR_BODY = fs.readFileSync(path.join(PATCH_DIR, 'car_body_block.js'), 'utf8').trim();
 const CARS_ROW = fs.readFileSync(path.join(PATCH_DIR, 'cars_row_block.js'), 'utf8').trim();
 
@@ -165,7 +167,7 @@ function run(targetArg) {
   const isSusp = src.includes('function makeAirStrutUnit()') && src.includes('function makeCarsRowRig(');
   if (isSusp && !src.includes('patch_susp_v2 applied')) {
     // 先确保轮胎与气泵补丁已落盘（bare/partGroup/showPump 接口依赖它），之后纯内存补丁
-    execFileSync(process.execPath, [path.join(__dirname, 'patch_air_unit.js'), file], { stdio: 'pipe' });
+    execFileSync(process.execPath, [path.join(SKILL_DIR, 'scripts', 'patch_air_unit.js'), file], { stdio: 'pipe' });
     src = fs.readFileSync(file, 'utf8');
   }
   const before = src;
@@ -178,7 +180,7 @@ function run(targetArg) {
     src = '/* === patch_susp_v2 applied === */\n' + patchSuspSpecific(file, src).src;
   }
   if (src.includes('function makeAirStrutUnit()')) {
-    src = require('./patch_pump_clean').patchPumpClean(src).src; // 气泵永不落地/无托板/无架子/在气囊旁
+    src = require(path.join(SKILL_DIR, 'scripts', 'patch_pump_clean.js')).patchPumpClean(src).src; // 气泵永不落地/无托板/无架子/在气囊旁
   }
   if (src !== before) {
     new Function(src); // 语法预检通过后再落盘

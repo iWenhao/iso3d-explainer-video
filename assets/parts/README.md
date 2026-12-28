@@ -48,4 +48,4 @@
 
 ## 新增或修改零件入库审查（硬规则 33）
 
-本库新增或修改几何/材质/绑定的机械零件与总成，在铺进正片前须先按 `references/qa-gates.md` §5A 渲染独立验证样张（整体 + 半剖/关键局部或极限运动帧，附真实结构参考图对比），交统一的**「3D 模型独立审查 Agent」**审至 P0=0、P1=0（全新核心主总成还需用户样张终验），再合入本库并同步各副本与 GitHub。`scripts/new_project.js` 会自动拷入本目录全部 `.js`（按依赖顺序：`precision_parts.js` 在前，`precision_assemblies.js` 在后）并预接全部 HTML；已入库未改模型直接调用免重复送审。
+本库新增或修改几何/材质/绑定的机械零件与总成，在铺进正片前须先按 `references/qa-gates.md` §5 渲染独立验证样张（整体 + 半剖/关键局部或极限运动帧，附真实结构参考图对比），交统一的**「3D 模型独立审查 Agent」**审至 P0=0、P1=0（全新核心主总成还需用户样张终验），再合入本库并同步各副本与 GitHub。`scripts/new_project.js` 会自动拷入本目录全部 `.js`（按依赖顺序：`precision_parts.js` 在前，`precision_assemblies.js` 在后）并预接全部 HTML；已入库未改模型直接调用免重复送审。

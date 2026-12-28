@@ -196,6 +196,8 @@ if (!opt.skipLint) {
   const c1 = runLint('lint_script.js');
   const c2 = runLint('lint_tts.js');
   console.log(`机检结果：lint_script exit=${c1}，lint_tts exit=${c2}`);
-  console.log('提示：豆包原生配音不要跑 scripts/audit_tts.js（它内部合成 Edge TTS 词边界，与豆包音轨无关）。请按上面锁音 t0 与英文全称 t0 请用户抽听。');
+  console.log('提示：豆包原生配音不要跑 scripts/audit_tts.js（它内部合成 Edge TTS 词边界，与豆包音轨无关）。');
+  console.log('下一步（硬规则 32 配音音轨专检，定音后才排分镜表）：node ' + path.join(SKILL_ROOT, 'scripts', 'audit_doubao_voice.js') + ' ' + root);
+  console.log('跑完机检后派独立「配音独立审查 Agent」（不得复用配音执行 Agent）审 ASR 差异与停顿并复审至 P0/P1=0，再排分镜表。');
   if (c1 !== 0 || c2 !== 0) process.exit(1);
 }

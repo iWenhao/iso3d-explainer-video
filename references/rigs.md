@@ -1,5 +1,11 @@
 # 3D 资产库（rigs.js）
 
+## 资产优先级（先读这一段）
+
+1. **点名车型车模**：优先调 `assets/cars/` 正本库（`PrecisionCars.build` 等，车模分件与精修规范见硬规则 33）；库里没有的按硬规则 33 独立钣金分件法新建并过「3D 模型独立审查 Agent」+ 用户终验后入库。**严禁用下方 `makeCarBody` / `makeCleanCar` / `carsRow` 换色粗壳顶替主角点名车或近景车。**
+2. **机械零件与核心机构（减振器、弹簧、气囊、电磁阀、活塞阀组等）**：优先调 `assets/parts/` 精修 PBR 正本库（`PrecisionParts` / `PrecisionAssemblies`，硬规则 29），入库未改动正本免重复单件审查；新拼组合 rig 在铺镜头前出纯模型组合样张过组合态审查（防多层假阴影叠加、穿插）。
+3. **下方老白模 rig 资产**：仅用于非核心陪衬结构、背景示意或纯白模章节，不得降配顶替上述主角资产。`new_project.js` 已自动把 `assets/parts/` 与 `assets/cars/` 下 `.js` 按依赖顺序注入所有 HTML（在 `engine.js` 之前）。
+
 ## 材质
 
 | 函数 | 用途 |
@@ -57,7 +63,7 @@
 | `makeMotor(accent, r)` | 电机 | `rotor`（轴 + 键，转子组，可转）、`anchor` |
 | `makeBattery({cols, rows, cellH, color})` | 电池包 | `cells`、`w`、`d`、`anchor` |
 | `makeWheel(r, w, capColor)` | 车轮：圆润橡胶胎体（Catmull-Rom 闭合样条 88 点截面 + 80 段 Lathe，圆肩鼓侧壁、两道浅排水细纹、`mRubber` 柔光橡胶材质，外径 `r` 胎宽 `w` 精确、胎底贴 `y=0`；无胎外假装饰细环）+ 精车金属轮唇与亮圈 + 内凹制动盘 + 五辐轮毂/螺母 + 彩色中心盖 + 卡钳（不随轮转） | `spin(t)`，正角度朝 +x（车头）滚 |
-| `makeCarBody(color, {suv})` | 整车外观：挤出白车身 + 机盖特征线 + 黑框分块车窗 + 全景天幕 + 贯穿灯带（深色灯腔 + 暖白灯条）+ 封闭格栅 + 绿牌 + 轮眉包边 / 侧裙 + 0.44 大轮（制动盘 / 卡钳）；`suv:true` 加高腰线与座舱 | `wheels`、`body`、`glass`（座舱壳体）、`spin(t, v)` |
+| `makeCarBody(color, {suv})`（⚠️ **禁用主角点名车/近景车**，硬规则 33 粗壳废止；仅作极远景白模占位兼容） | 白模示意整车：挤出白车身 + 机盖特征线 + 黑框分块车窗 + 全景天幕 + 贯穿灯带（深色灯腔 + 暖白灯条）+ 封闭格栅 + 绿牌 + 轮眉包边 / 侧裙 + 0.44 大轮（制动盘 / 卡钳）；`suv:true` 加高腰线与座舱 | `wheels`、`body`、`glass`（座舱壳体）、`spin(t, v)` |
 | `makeMotorDetail()` | 精细驱动电机：定子叠片 + 18 槽扁铜线绕组 + 槽绝缘纸 + 转子磁钢 / 端板螺栓 / 轴肩环 + 可拆半壳（环向筋、端盖法兰 + 螺栓圈、轴承座、橙色高压接插件、浅蓝油环油口） | `setExplode(k)`（0 装壳 / 1 拆到左侧）、`spin(ang)`、`setHeat(k)`、`setOil(a,t,rev)`、`cover`、`windings`、`magnets`、`AX` |
 | `makeChassis({len, wid})` | 底盘 + 四轮 | `wheels`、`plate`、`spin(t, v)` |
 | `makePlate(color, w, h, text)` | 车牌（文字贴图） | `inner` |

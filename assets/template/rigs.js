@@ -795,6 +795,8 @@ function rayPlaceTop(targetMesh, fromPos, group, push) {
   return true;
 }
 
+// DEPRECATED_CAR_BODY_RULE33: 硬规则 33 禁止用于口播点名车型与近景主角车（单截面放样+贴片粗壳）。
+// 仅保留兼容模板极远景白模示意；主角车必须调 assets/cars/ 的 PrecisionCars.build 或按钣金分件法建模。
 function makeCarBody(color = K.white, o = {}) {
   const type = o.type || (o.suv ? 'suv' : 'suv');
   const pana = type === 'pana', l9 = type === 'l9';

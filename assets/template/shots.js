@@ -122,7 +122,7 @@ shot({
 
 /* ---------- 结尾：一句能带走的话 ---------- */
 shot({
-  name: '总结', line: 7, trans: 'zoom',
+  name: '章2·总结', chap: '总结', line: 7, lead: 0, trans: 'zoom',   // 末段独立总结段起点（用 章N· 前缀切出「总结」段）
   rig: 'four',
   update(rig, lt) { rig.userData.items.forEach((it, i) => { it.position.y = 0.16 + 0.14 * Math.sin(lt * 2 + i); }); },
   cam(lt, dur) { const u = lt / dur; return isoCam(lerp(32, 40, E.io(u)), 26, 40, [0, 0.8, 0], lerp(2.4, 2.7, E.io(u))); },
