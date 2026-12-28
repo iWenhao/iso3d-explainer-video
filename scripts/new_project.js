@@ -98,6 +98,6 @@ console.log([
   '  3. 用户确认文案后正式配音：默认豆包原生 C 快版（doubao_tts_ingest.js 录入 → doubao_tts_assemble.js 拼装；非豆包宿主 make_audio.js 兜底）→ 跑 audit_doubao_voice.js 并派「配音审查 Agent」专检定音',
   '  4. 按实测 timeline.json 写分镜表+进度条分段+抖音章节，过分镜审查 2A 后交用户确认分镜（确认前不写 shots.js）',
   '  5. 新建/大改模型先过「3D 模型独立审查 Agent」（核心大件加用户终验）→ 写 shots.js（第 1 段 chap 开篇、后续段起点 章N· + chap）→ node dump_shots.js && check_occlusion.js 到 exit 0 → 2B 代码复核',
-  '  6. node audio.js（默认 Phonk，sfx.json 保持 []）→ node render.js --gl 2 --out "成片.mp4"（后台）→ 派「成片画面审查 Agent」全镜抽帧审到清零',
-  '  7. node cover.js --gl 2 → 打开封面 JPG 看图 → 交用户验收',
+  '  6. node audio.js（默认 Phonk，sfx.json 保持 []）→ node render.js --gl 2 --out "成片.mp4"（后台）→ 渲染完成后立即 node cover.js --gl 2 生成封面 JPG',
+  '  7. 派「成片画面审查 Agent」一起审全镜 MP4 抽帧与全部封面 JPG（qa-gates.md 清单 F-Cover），P0/P1 清零后连同审查摘要交用户验收（后续单独改封面须复审封面）',
 ].join('\n'));
