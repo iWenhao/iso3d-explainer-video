@@ -89,7 +89,8 @@ npm install
    node sheet.js --frac 0.62                            # 每镜抓一帧拼联系表到 _chk/shots/（必须打开看）
    # node grab.js --t 12.5,48 --out _chk                 # 抓指定秒数的高清单帧排查细节
    node "<skill>/scripts/check_occlusion.js" .          # 全片像素级遮挡机检（exit 0 才算过）
-   node audio.js                                        # 生成 bgm.wav 并混出 audio/mix.wav（渲染器读的是 mix.wav）
+   node audio.js                                        # 默认赛博低音 Phonk（硬规则31）生成 bgm.wav 并混出 audio/mix.wav
+   # node audio.js --preview 67.2 20 prev.mp3           # 换配乐时只出指定秒数带人声试听 MP3，不动正片 mix.wav
    node render.js --seconds 3 --out _chk/test.mp4       # 先试渲 3 秒验证 WebGL 管线
    node render.js --workers 4 --out 成片.mp4            # 正式全片渲染（多进程分段 + 拼接 + 混入 mix.wav）
    node cover.js --name 我的选题                        # 出抖音封面_横版4x3.jpg 与 封面_竖版3x4.jpg

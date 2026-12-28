@@ -184,15 +184,25 @@ node grab.js --t 12.5,88 --out _chk   # 抓指定时刻
 
 **必须真的把图打开看。** `sheet.js` 只抓镜中帧，还要用 `grab.js --t 0.05` 抓首帧（第 1 镜无论是英雄镜头还是按需引言卡，都必须已经亮着且在动——不能是暗的淡入、空画面或静态图），大字 / 结论卡 / 2D 结构示意 / 汇总表镜头单独再抓。检查：主体够不够大、文字有没有压模型、标签有没有互相遮挡、标题有没有折行、标签有没有被顶部裁切、2D 大字有没有和字幕重复同一句、进度条标签有没有被截断（同时看 `dump_shots.js` 输出的实画标签、实画字号并确认退出码 0），**并跑 `node "$S/scripts/check_occlusion.js" .` 到退出码 0（自动机检字幕/白卡/标签遮挡 3D 模型，抓不全靠肉眼盯图）**、**字幕胶囊左右是否各有 ≥100px 留白、英文是否完整没出画没被裁**、是否全片浅色统一。**进度条必须再抽每段中点帧**核对高亮标签与该时刻画面内容一致；紧凑连杆总成的编号标签、多模型同台的队列与单台转向要抓大图确认不压轮胎、不互相遮挡。
 
-### 7. 配乐 + 音效 + 混音
+### 7. 配乐 + 音效 + 混音（默认 BGM：赛博低音 Phonk，硬规则 31）
+
+**默认配乐（2026-12-28 用户拍板：「以后做视频的默认背景音乐都是这个，你把它固化到 Skill 里」）**：所有新工程与未指定其他音乐的返修工程，**一律直接使用模板自带的 `assets/template/audio.js`（赛博低音 Phonk 编曲）**，不要每期重写或「换个风格」。
+
+- **编曲规格**：BPM 100 直拍（无 swing），D 小调 `Dm → Bb → Gm → A` 每 2 小节循环；808 滑音重低音（含八度泛音保证手机外放可闻）+ 柔化去毛刺牛铃短句（1350Hz 低通）+ trap 切分底鼓（非四踩）+ 2/4 拍 clap + 轻 hi-hat（奇数小节末 6 连小滚奏）+ 薄暗低通 Pad。
+- **混音与避让（与已验收 20s 小样完全一致）**：BGM 峰值先归一到 0.85，口播期 ducking `0.34`、句间 `0.56`（平滑系数 `4.5`），末尾 1.8s 淡出；ffmpeg 混音人声 `volume=1.35`、BGM 链 `highpass=f=45, equalizer=f=1800:t=q:w=1.2:g=-6, lowpass=f=8000, volume=0.42`，最终 `loudnorm=I=-16:TP=-1.5:LRA=11`。
+- **禁用旧默认**：2026-12-24 悬架 v3 曾选定的「BPM 92 D 大调暖调马林巴 + Rhodes 电钢琴 + 13% swing 爵士」**已被用户在新一期《减振软硬篇》第 2 期明确否决（「还有背景音乐不搭」）——马林巴木琴/小清新 Vlog 爵士风不得再作为默认推荐**。模板 `audio.js` 默认纯 BGM 律动静乐，不靠文字方向描述重编曲。
 
 ```bash
+# 正片：按当前 shots.json + timeline.json 生成 bgm.wav 与 mix.wav（渲染器读 audio/mix.wav）
 node dump_shots.js && node audio.js
+
+# 换配乐 / 调参试听：只出指定秒数的带真实人声混音小样 MP3，不覆盖正片 bgm.wav 和 mix.wav
+node audio.js --preview <起始秒> <时长秒如20> "<输出路径.mp3>"
 ```
 
-纯 Node 合成配乐 + 转场音效 + 提示音，自动给配音闪避（ducking）并做响度归一，输出 `audio/bgm.wav` 与 `audio/mix.wav`。**配乐铁律：不要凭文字方向描述盲做整片配乐，用户对配乐不满意要换风格时，必须先出 2–3 段「带真实人声、时长约 18 秒、音量与 ducking 跟正片一致」的试听小样 MP3 让用户听过选定后再铺满全片**（Agent 听不到声音，靠术语描述配乐极易连续返工）。悬架 v3 实测教训：用户先否掉 v2 的 BPM 92 暖调马林巴+电钢琴想换新，随后否掉方向 A（465Hz 低通 pad + 73.42Hz 低频脉冲，听感发闷像电流嗡鸣），又否掉清爽电钢律动 / 纯钢琴无鼓 / Rhodes 律动三个新方向小样，**最终明确选择「换回最原来的那个背景音乐」——即 v2 那套 BPM 92、D 大调 `Dmaj9 → Bm7 → Gmaj9 → A6/9` 暖调马林巴 + Rhodes 电钢琴 + 轻摇摆律动编曲**（人声期 duck 0.46，混音 `voice 1.35 / bgm 0.5`，`loudnorm=I=-16:TP=-1.5:LRA=11`）。复用旧 BGM 编曲脚本到新时间轴时：① 若旧脚本有「口诀大字镜头抽鼓」（如 `QUIET` 按 `!s.rig && bg==='floor'` 匹配），而当前片没有口诀卡，**必须把 `QUIET` 置空**，否则普通 2D 结构图/汇总表镜头会被误抽掉鼓和贝斯；② 清理或置空旧 `audio/sfx.json`，不要把旧时间轴的绝对秒数提示音直接搬过来。
+**配乐铁律**：不要凭文字方向描述盲做整片配乐。若用户不满意默认 Phonk 要求换风格，**必须出候选风格的「同一段真实人声 × 不同配乐」对比小样 MP3（每段约 20–25s、各段混音/EQ 参数统一）让用户听选**，选定后把对应编曲写进工程 `audio.js` 再铺满全片；非用户点名不得加提示音，`audio/sfx.json` 保持 `[]`（不要照搬旧时间轴绝对秒数提示音或 `!s.rig && bg==='floor'` 抽鼓规则，模板统一按显式 `s.card === true` 判章节卡留白，严禁 `/^章/` 匹配镜头名误伤 `章1·FSD` 等分段首镜）。
 
-**静音/留白段严禁用正则 `/^章/` 匹配镜头名**（会误伤段起点镜头 `章1·麦弗逊`），统一用显式 `s.card === true`（模板 `audio.js` 已改）。**提示音克制、宁少勿多**：默认纯 BGM（`sfx.json` 写 `[]`）最稳；确需提示音时先跟 BGM 小样一起让用户试听确认，不要自行加十几处木槌脆响或自造机械卡扣（悬架 v3 的 3 处机械卡扣已随方向 A 被用户一并放弃）。**换配乐不需要重新渲染画面**：画面渲染完成后，只需重新跑 `audio.js` 生成新 `mix.wav`，再用 `ffmpeg -i 已渲染.mp4 -i audio/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest` 替换音轨（1–2 分钟出片，`-c:v copy` 不重编码画面，帧数完全不变）；若后台画面还在渲染中，不要手改画面代码，只可在距封装还很久时原子更新 `audio/mix.wav`（稳妥起见仍建议渲染完再替换音轨）。
+**换配乐不需要重新渲染画面**：画面渲染完成后，只需重新跑 `audio.js` 生成新 `audio/mix.wav`，再用 `ffmpeg -i 已渲染.mp4 -i audio/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest` 替换音轨（1–2 分钟出片，`-c:v copy` 不重编码画面，帧数完全不变）；若后台画面还在渲染中，不要手改画面代码，稳妥起见渲染完再替换音轨。改 `audio.js` 前先带版本号和曲风名备份（核对备份内容确含目标特征字符串）。
 
 ### 8. 渲染（后台跑）
 
@@ -325,6 +335,7 @@ node cover.js --name "选题名" --only w --gl 2   # YouTube 封面：16:9 中�
     - 落地与动作节点：精修总成根 Group 直接 `reg`（**严禁给它套 `platform()` 后 reg 整个父组**，否则 `settleOnFloor` 对一级子节点逐个下移 0.3 并逐个加影，把总成拆散；需要手动接触影时挂在外层静态容器上），`userData` 里暴露的 `springPivot`（底部为原点的 `scale.y` 压簧）、`pistonGroup`（活塞+阀片+铬杆一起往复）、`pinGroup`（CDC 针阀进退）在 `update` 里改参数，**严禁每帧 new Material/Geometry**。
     - 朝向与验收门：正式 `engine.js` 是正交相机，半剖开口与侧电磁阀朝向用 `PrecisionAssemblies.orientAssembliesToCamera(root, camera)`（取相机视线方向而非 `cam.position`）对准；新机械总成先抓 1–2 张精修验证帧自检（零件尺寸比例、剖面朝向、油面与阀组高度、镀铬反光、画面占比 65–80%）达标再批量铺镜头。2D 引线端点贴精修件时用曲线二维投影采样避障（锚点离簧丝屏幕投影中心 ≥32px、正交折线互不交叉），**严禁对 `coilSpring` 网格跑海量 `Raycaster`**（640×28 面数会卡死页面并触发软件渲染回退）。全片浅色画风、硬规则 22 不支腿、硬规则 23 用 2D 平面箭头等规则不变。
 30. **跨期共存的交付文件必须带「第N期_」前缀（2026-12-27 用户明确要求，第 1、2 期已统一改名，方便第 3、4、5 期一起区分）**：多期视频常把审阅稿、试听音频、样张放进同一个公共审阅目录，裸名文件到第 3 期后根本分不清是哪期的。凡交付到公共目录（如 `悬架拆分_阶段一审阅/`）或工程内供人审阅留存的通用名文件，统一用 **`第N期_<系列短名>_`** 前缀（例如第 1 期统一 `第1期_空悬篇_`、第 2 期统一 `第2期_减振软硬篇_`，同一期所有文件保持同一个短名前缀，不要一会儿叫「空悬篇」一会儿叫「什么是空悬」），包括：口播稿审阅/纯文本口播稿、分镜审阅 md、全片配音试听 mp3、配音/风格小样、精修样张 png、抖音章节 md/txt、验收抽检/返修预览图、待修改清单。文件名里已经带明确片名的（如 `什么是空悬.mp4`、`什么是空悬_封面_横版4x3.jpg`）本身可区分，可保留或交付外发副本时加前缀；**被代码引用或脚本重跑覆盖的构建文件保持固定名不动**（`script.js`、`shots.js`、`rigs.js`、`audio/voice.mp3`、`timeline.json`、`timeline_data.js`、`douyin_chapters.json`）；抖音章节导出用工程根 `deliver_prefix.txt`（内容一行如 `第2期_减振软硬篇_`）或 `--prefix` 控制输出 `<前缀>抖音章节.md/.txt`，保证重配/改句重跑脚本仍写同一个带前缀文件，不会又冒出一份裸名 `抖音章节.md`。`new_project.js` 支持 `--ep N --topic "系列短名"` 起工程时自动写入该 `deliver_prefix.txt`。
+31. **以后默认背景音乐固定用「赛博低音 Phonk」（2026-12-28 用户拍板：「可以，就这样以后做视频的默认背景音乐都是这个，你把它固化到 Skill 里」）**：默认直接复用模板 `assets/template/audio.js`（`new_project.js` 自动拷入工程），不擅自换曲风、不改回马林巴木琴/电钢琴爵士摇摆等暖调 Vlog 风（已在第 2 期《减振软硬篇》被用户以「背景音乐不搭」否决）。核心参数：BPM 100 直拍（SW=0）、D 小调 `Dm→Bb→Gm→A`、808 滑音重低音 + 柔化低通牛铃 + trap 切分鼓组 + 薄暗 Pad；口播 ducking `0.34` / 句间 `0.56`、BGM 混音链 `highpass=45, 1800Hz EQ -6dB, lowpass=8000, volume=0.42`、人声 `volume=1.35`、`loudnorm=I=-16:TP=-1.5:LRA=11`。用户若点名要换 BGM，先用 `node audio.js --preview <起秒> <时长> <out.mp3>` 或多风格「同一段人声」对比小样给用户听过选定，再替换正片音轨；换音轨用 `ffmpeg -c:v copy` 不重渲画面（详见 §7）。
 
 ## 资源
 - `scripts/new_project.js` — 从模板起新工程（自动把 `assets/parts/` 的 `precision_parts.js` / `precision_assemblies.js` 拷入工程根目录，并在 `index.html` 与 4 个封面页的 `three.min.js` 后幂等预接 `<script>` 引用）
@@ -338,7 +349,7 @@ node cover.js --name "选题名" --only w --gl 2   # YouTube 封面：16:9 中�
 - `scripts/patch_pump_clean.js` — 气泵干净化幂等补丁：去落地底板/托板/安装架、气泵紧挨空气弹簧旁带自带橡胶脚垫、短管连下活塞，`airSupply` 纯零件化无托盘无架；`patch_susp_v2.js` 与 `patch_air_unit.js` 已自动调用
 - `scripts/check_occlusion.js` — 2D 遮挡 3D 模型像素级机检（字幕/白卡/标签盖住模型主体、连片遮挡超阈值、字幕带压模型即退出码 1，附每处最差时刻 `worstT` 供 `grab.js` 抓帧；报告写 `_chk/occlusion_report.json`）
 - `scripts/export_youtube_subs.js` — YouTube 固定 9 语种带时间码 SRT 导出与机检（读 `audio/timeline.json` + `_chk/youtube_subs.json`，写 `多语言字幕/字幕_<code>.srt` × 9 与 `YouTube上传说明.md`；检查句数/≤2 行/不重叠/CPS/单行宽/UTF-8 无 BOM/zh-TW 简体残留，任一不过 exit 1；`--map` 指定译稿、`--with fa,tr,he` 按需加波斯/土耳其/希伯来语）
-- `assets/template/` — 工程骨架（`make_audio.js` 已支持 `say` 锁音；`dump_shots.js` 已带进度条分段导出与缩字/截断机检及中英文字幕宽度机检；`audio.js` 卡片段已改用显式 `card:true` 而非 `/^章/`）：`engine.js`（引擎与 2D 组件）、`rigs.js`（3D 资产库，干净胎体无假细环，已修 `car` 克隆丢 `spin` 问题）、`shotlib.js`（章节卡/数据卡/贴地巨字/2D 叠加层/`arrow2d` 2D 平面箭头组件）、`shots.js`（示例分镜）、`script.js`（示例口播稿）、`cover_h_shots.js` / `cover_v_shots.js` / `cover_w_shots.js`（16:9 共用：由页面 `COVER_BILINGUAL` 切纯中文或中英双语）、`make_audio.js` / `audio.js` / `render.js` / `grab.js` / `sheet.js` / `dump_shots.js` / `cover.js`（`--only h/v/b/w`，默认 h+v，b=B站 16:9 纯中文、w=YouTube 16:9 中英）/ `cover_h.html` / `cover_v.html` / `cover_b.html` / `cover_w.html` / `cdp3.js` / `three.min.js`；`make_audio.js` 为 Edge TTS 兜底配音脚本（仅非豆包环境用；默认豆包原生配音由 Skill 根目录 `scripts/doubao_tts_*.js` 直接生成同格式 `voice.mp3`/`timeline.json`/`timeline_data.js`）
+- `assets/template/` — 工程骨架（`make_audio.js` 已支持 `say` 锁音；`dump_shots.js` 已带进度条分段导出与缩字/截断机检及中英文字幕宽度机检；**默认 `audio.js` 已固化为用户拍板的「赛博低音 Phonk」默认配乐（硬规则 31），内置 `--preview` 带人声小样导出**）：`engine.js`（引擎与 2D 组件）、`rigs.js`（3D 资产库，干净胎体无假细环，已修 `car` 克隆丢 `spin` 问题）、`shotlib.js`（章节卡/数据卡/贴地巨字/2D 叠加层/`arrow2d` 2D 平面箭头组件）、`shots.js`（示例分镜）、`script.js`（示例口播稿）、`cover_h_shots.js` / `cover_v_shots.js` / `cover_w_shots.js`（16:9 共用：由页面 `COVER_BILINGUAL` 切纯中文或中英双语）、`make_audio.js` / `audio.js` / `render.js` / `grab.js` / `sheet.js` / `dump_shots.js` / `cover.js`（`--only h/v/b/w`，默认 h+v，b=B站 16:9 纯中文、w=YouTube 16:9 中英）/ `cover_h.html` / `cover_v.html` / `cover_b.html` / `cover_w.html` / `cdp3.js` / `three.min.js`；`make_audio.js` 为 Edge TTS 兜底配音脚本（仅非豆包环境用；默认豆包原生配音由 Skill 根目录 `scripts/doubao_tts_*.js` 直接生成同格式 `voice.mp3`/`timeline.json`/`timeline_data.js`）
 - `assets/parts/` — **PBR 精修机械零件库与已验收总成包（硬规则 29 正本资产，2026-12-27 用户拍板默认精修标准）**：`precision_parts.js`（`window.PrecisionParts`：PBR 材质组 `makeMats`、纯几何灯箱 `makeStudioEnv`、真壁厚三材质 `sectorTube`/`sectorGeo`、真孔 `holedPiston`、`shimStack`、变螺距 `coilSpring`、弹簧座/油封/吊环衬套、`contactShadow`）、`precision_assemblies.js`（`window.PrecisionAssemblies`：已验收 `buildMotoRear` 摩托后减与 `buildCdc` 半剖电磁阀总成构造函数、`studioEnv`/`bindEnv` 局部挂环境、`orientAssembliesToCamera`/`faceCutToCamera` 正交朝向对准）、`README.md`（接入步骤与 7 条精修避坑硬标准，用前必读）、`reference_samples_moto_and_cdc.html`（两张已验收样张完整可运行源码，含二维投影引线避障与 `drawValveLoupe` 放大镜圆框画法）
 - `references/style.md` — 视觉规范：配色、字号、镜头语言、封面、干净车轮与精致感清单（口诀版式仅按需可选）
 - `references/youtube-export.md` — **B站/YouTube 封面路由与 YouTube 9 语种字幕规范正本**（B站=16:9 纯中文、YouTube=16:9 中英同字号大字、9 语种 SRT 机检参数/术语一致表/上传选项）
